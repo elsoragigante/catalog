@@ -79,10 +79,6 @@ a{color:var(--acc)}
 .head .row{margin-left:auto}
 .note{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 16px;border-radius:6px;background:var(--sel);font-weight:600}
 .note.bad{border:1.5px solid var(--want)}
-.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.filters .q{flex:1 1 180px;width:auto}
-.filters select{flex:0 1 190px;width:auto}
-.filters #clear:empty{display:none}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .t td,.t th{height:54px;padding:0 10px;border-bottom:1px solid var(--line);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -264,6 +260,42 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cols button:not([disabled]):hover i{filter:brightness(1.2)}
 .cols .num{font-weight:700}
 .cols small{width:100%;padding-top:5px;border-top:1.5px solid var(--fld);font-size:13px;text-align:center;color:var(--mute)}
+
+/* ---------- Calmer controls ---------- */
+.head.main{flex-wrap:nowrap;gap:12px}.head.main h2{margin-right:auto;min-width:0}
+.head.main .q{flex:0 1 340px;width:auto}.head.main .btn{flex:none;height:47px}
+.dots{width:47px;height:47px;padding:0;display:flex;align-items:center;justify-content:center}.dots svg{stroke-width:3.4}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.bar .seg,.bar .btn,.bar .fld,.pick .fld{border-color:var(--fld)}
+.bar .seg button,.bar .btn,.pop .seg button{min-height:40px}.bar .fld.auto,.pick .fld.auto{height:43px}
+.seg .n{margin-left:7px;font-weight:400;opacity:.8}
+.btn.on{border-color:var(--acc)!important;background:var(--sel);color:var(--ink)}
+.pick{display:flex;align-items:center;gap:9px;color:var(--mute)}.pick .fld{color:var(--ink);font-weight:600}
+#clear{gap:8px}#clear:empty{display:none}
+.onchip{display:flex;align-items:center;gap:7px;min-height:34px;padding:0 10px 0 13px;border:0;border-radius:17px;background:var(--sel);font-weight:600}
+.onchip:hover{filter:brightness(.95)}
+.pops{position:relative}
+.pop{position:absolute;z-index:20;top:calc(100% + 8px);left:0;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:0 14px 36px rgba(0,0,0,.24);display:flex;flex-direction:column;gap:18px}
+.pop.filter{width:min(430px,calc(100vw - 32px));max-height:min(620px,72vh);overflow:auto}
+.pop.more{left:auto;right:0;width:250px;padding:6px;gap:0}
+.act{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border:0;border-radius:6px;background:none;text-align:left}.act:hover{background:var(--hov)}
+.two-up{display:grid;grid-template-columns:1fr 1fr}.two-up button{min-width:0;text-align:left}
+.pop .foot{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:12px 18px;border-top:1px solid var(--line);background:var(--paper)}
+.wide{grid-column:1/-1}.link.risky{min-height:44px;color:var(--want)}
+.det .guides{gap:4px 10px}
+.two-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px 32px}
+.themes{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.themes i{height:56px}.themes i s{width:30px;height:12px}
+#side{gap:14px;padding-top:20px}
+.nav button{min-height:40px}.nav i{display:flex;justify-content:center;width:26px}
+.side-h{display:flex;align-items:center;justify-content:space-between}#side .side-h h2{margin:0 10px}
+.nav .plus{min-height:36px;width:36px;padding:0;justify-content:center;margin-right:3px}
+.t .c-stat{text-overflow:clip}.two-keys a{white-space:nowrap}
+.saved{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px 0 10px;border-top:1px solid rgba(127,127,127,.5)}
+.saved .side-btn{flex:none;min-height:38px;padding:0 12px}.side-end .saved span{margin:0;line-height:1.25}
+@media (max-width:820px){.head.main{flex-wrap:wrap}.head.main .q{order:3;flex:1 1 100%}.side-end .nav{flex-direction:row}}
+/* In a narrow window the filter lines up with the page, not its button, so it cannot run off the side. */
+@media (max-width:820px){.bar{position:relative}.bar .pops{position:static}}
+@media (max-width:480px){.bar .view{margin-left:0}}
 
 /* ---------- Narrow windows ---------- */
 @media (max-width:1080px){.t .c-cond,.t .c-by{display:none}}
