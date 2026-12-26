@@ -1,0 +1,39 @@
+# Catalog
+
+Your collections and wish lists, in a web page that runs from this folder.
+
+**To open it:** double-click `index.html`. Keep the whole folder together, and keep it in one place.
+
+**Where your data is:** in the browser you open it with, on this computer. Another browser starts empty until you restore a backup there. Clearing that browser's website data erases it, so use **Back up** (or Cmd+S) and keep the file somewhere safe. The backup has your items, lists and pictures. It does not have your keys.
+
+**To update to a newer copy without losing anything:**
+
+1. In the Catalog, press **Back up** and keep that file.
+2. Close the Catalog. Put the new `Catalog` folder where the old one was, with the same name, and choose Replace.
+3. Open `index.html` as before, in the same browser. Your items are still there.
+4. If anything is missing, go to Settings, Restore a backup, and choose the file from step 1. Your keys are not in it, so paste those again.
+
+**Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
+
+**Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Statistics is at the bottom of the side bar.
+
+**Shortcuts:** `/` search, Cmd+S back up, Cmd+Z undo, Shift+Cmd+Z redo.
+
+## For later changes
+
+Plain HTML, CSS and JavaScript. No build step and nothing to install.
+
+- `js/core.js`: the collections, the data, saving, undo, and the "you already own this" check
+- `js/icons.js`: the symbols and the drawn covers
+- `js/pics.js`: pictures (kept in IndexedDB, 400 pixels at most)
+- `js/sources.js`: the lookups
+- `js/editions.js`: DVD and Blu-ray sets it knows by heart. Add a line to teach it another
+- `js/art.js` and `js/boxart/`: the picture choices, and the names of the free game covers
+- `js/groups.js`: what each collection can be grouped by
+- `js/xlsx.js`: writes Excel files
+- `js/out.js`: backups, exports and the printed page
+- `js/app.js`: the screens
+
+The data is saved under `theCatalog.data` with a version number, currently 3. Data and backups from versions 1 and 2 open as they are. It has an empty `collections` list, ready for collections you add yourself later. Newer data is refused by an older copy of the app.
+
+The typeface is Instrument Sans, under the SIL Open Font License (`fonts/LICENSE.txt`).

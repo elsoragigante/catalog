@@ -1,0 +1,1 @@
+App.boxart("x360","Bayonetta (USA)\nBiohazard 6 (Japan)\nCatherine (USA)\nDead Rising (USA)\nDead or Alive 5 (USA)\nFinal Fantasy XIII (USA)\nFinal Fantasy XIII-2 (USA)\nInstant Brain (Limited Edition) (Japan)\nLightning Returns - Final Fantasy XIII (Japan)\nLollipop Chainsaw (Japan)\nPortal 2 (USA)\nSuper Street Fighter IV (Europe)");

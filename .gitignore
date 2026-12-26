@@ -1,0 +1,7 @@
+# Your own data. These hold your collection, so they stay out of the repository.
+# Backups (catalog-2026-01-31.json) and Excel exports (catalog-everything-2026-01-31.xlsx)
+catalog-*.json
+*.xlsx
+
+# macOS
+.DS_Store
