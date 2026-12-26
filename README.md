@@ -15,6 +15,8 @@ Your collections and wish lists, in a web page that runs from this folder.
 
 **Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. Games RAWG does not have are found in the box art lists that come with the app, with only a title, system and cover. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
 
+**Series:** Games in a series stay together and in order when sorted by title, and Group by Series shows one series across all your systems. The Catalog works this out from the title. To correct one, press Edit and change Series or Place in the series.
+
 **Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Statistics is at the bottom of the side bar.
 
 **Shortcuts:** `/` search, Cmd+S back up, Cmd+Z undo, Shift+Cmd+Z redo.
@@ -29,12 +31,13 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 - `js/pics.js`: pictures (kept in IndexedDB, 400 pixels at most)
 - `js/sources.js`: the lookups
 - `js/editions.js`: DVD and Blu-ray sets it knows by heart. Add a line to teach it another
+- `js/series.js`: the game series it knows by heart, and the order in them. Add a line to teach it another
 - `js/art.js` and `js/boxart/`: the picture choices, and the names of the free game covers
 - `js/groups.js`: what each collection can be grouped by
 - `js/xlsx.js`: writes Excel files
 - `js/out.js`: backups, exports and the printed page
 - `js/app.js`: the screens
 
-The data is saved under `theCatalog.data` with a version number, currently 3. Data and backups from versions 1 and 2 open as they are. It has an empty `collections` list, ready for collections you add yourself later. Newer data is refused by an older copy of the app.
+The data is saved under `theCatalog.data` with a version number, currently 4. Data and backups from versions 1 to 3 open as they are. It has an empty `collections` list, ready for collections you add yourself later. Newer data is refused by an older copy of the app.
 
 The typeface is Instrument Sans, under the SIL Open Font License (`fonts/LICENSE.txt`).

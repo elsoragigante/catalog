@@ -42,6 +42,7 @@ const sheet = (cat, rows) => {
   cols.push([cat === 'games' ? 'System' : 'Format', r => r.item.format], [movies ? 'Director or creator' : c.made, r => r.film ? '' : r.item.by], ['Year', r => r.film ? r.film.year : r.item.year]);
   if (has('director')) cols.push(['Director', r => r.item.director]);
   if (has('publisher')) cols.push(['Publisher', r => r.film ? '' : r.item.publisher]);
+  if (cat === 'games' && rows.some(r => App.sagaOf(r.item).name)) cols.push(['Series', r => App.sagaOf(r.item).name]);
   cols.push(['Genre', r => r.item.genre]);
   if (series) cols.push([`${parts} owned`, r => !r.film && r.item.series ? App.ranges(r.item.series.have) : ''], [`${parts} missing`, r => !r.film && r.item.series ? App.ranges(App.missing(r.item.series)) : '']);
   if (cat === 'guides') cols.push(['Game', r => (App.gameOf(r.item) || {}).title || '']);
@@ -51,11 +52,10 @@ const sheet = (cat, rows) => {
   const all = rows.flatMap(r => !r.film && r.item.films ? [r, ...r.item.films.map(film => ({ item: r.item, film }))] : [r]);
   return { name: c.name, columns: cols.map(x => x[0]), rows: all.map(r => cols.map(x => x[1](r))) };
 };
-const byTitle = (a, b) => App.sortKey(a.item.title).localeCompare(App.sortKey(b.item.title), undefined, { numeric: true });
 const order = cats => [...App.COLLECTIONS.map(c => c.id).filter(id => cats.has(id)), ...[...cats].filter(id => !App.COLLECTIONS.some(c => c.id === id))];
 App.sheetsOf = rows => order(new Set(rows.map(r => r.item.cat))).map(cat => sheet(cat, rows.filter(r => r.item.cat === cat)));
 App.excelRows = (rows, name) => save(App.xlsx(App.sheetsOf(rows)), `catalog-${slug(name)}-${App.today()}.xlsx`);
-App.excelAll = () => save(App.xlsx(App.sheetsOf(App.data.items.map(item => ({ item })).sort(byTitle))), `catalog-everything-${App.today()}.xlsx`);
+App.excelAll = () => save(App.xlsx(App.sheetsOf(App.data.items.map(item => ({ item, at: App.titleOrder(item) })).sort((a, b) => App.byTitleOrder(a.at, b.at)))), `catalog-everything-${App.today()}.xlsx`);
 const listRow = e => { const it = App.item(e.item); return it ? [it.title, App.col(it.cat).name, it.format, it.by, it.year, status(it), yes(e.done)] : [e.text, '', '', '', '', '', yes(e.done)]; };
 App.listSheet = l => ({ name: l.name, columns: ['Title', 'Collection', 'System or format', 'Made by', 'Year', 'Status', 'Checked off'], rows: l.entries.map(listRow) });
 App.excelList = l => save(App.xlsx([App.listSheet(l)]), `catalog-${slug(l.name) || 'list'}-${App.today()}.xlsx`);

@@ -50,8 +50,8 @@ const cover = (it, title) => { const c = App.cover(title || it.title); return sh
 const thumb = (it, title) => h('span', { class: 'thumb' + (it.cat === 'cds' ? ' sq' : ''), 'aria-hidden': 'true' }, h('span', { style: { background: App.cover(title || it.title).art } }, !title && imgOf(picOf(it))));
 
 /* ---------- What is on screen ---------- */
-const V = { tab: 'all', q: '', st: '', done: '', genre: '', format: '', kind: '', sort: 'title', dir: 1, more: false, by: null, g: null, scope: 'all' };
-const fresh = { sort: 'title', dir: 1, by: null, g: null, q: '', st: '', done: '', genre: '', format: '', kind: '', more: false };
+const V = { tab: 'all', q: '', st: '', done: '', format: '', kind: '', sort: 'title', dir: 1, more: false, by: null, g: null, scope: 'all' };
+const fresh = { sort: 'title', dir: 1, by: null, g: null, q: '', st: '', done: '', format: '', kind: '', more: false };
 const go = tab => { Object.assign(V, fresh, { tab }); render(); window.scrollTo(0, 0); };
 const curList = () => App.data.lists.find(l => 'list:' + l.id === V.tab);
 const allTab = () => V.tab === 'all' ? App.data.items : App.data.items.filter(i => i.cat === V.tab);
@@ -61,27 +61,29 @@ const S = () => App.settings, by = () => { const k = V.by === null ? (S().groupB
 const remember = (what, v) => { S()[what] = Object.assign({}, S()[what], { [V.tab]: v }); App.saveSettings(); };
 const tiled = () => ((S().view || {})[V.tab] || (by() ? 'tiles' : 'list')) === 'tiles';
 const inTab = () => V.g === null || !by() ? allTab() : allTab().filter(i => App.groupOf(i, by()).some(x => App.sameName(x) === App.sameName(V.g)));
-const openGroup = (tab, k, name, o) => { Object.assign(V, fresh, { tab, by: k, g: name, sort: 'year' }, o); render(); window.scrollTo(0, 0); };
-const noName = tab => `No ${App.groupName(tab, by()).toLowerCase()} filled in`;
-const filtered = () => !!(V.q.trim() || V.st || V.done || V.genre || V.format || V.kind);
+/* An open group goes from oldest to newest, but a series has an order of its own. */
+const inside = k => k === 'series' ? 'title' : 'year';
+const openGroup = (tab, k, name, o) => { Object.assign(V, fresh, { tab, by: k, g: name, sort: inside(k) }, o); render(); window.scrollTo(0, 0); };
+const noName = tab => by() === 'series' ? 'Not in a series' : `No ${App.groupName(tab, by()).toLowerCase()} filled in`;
+const filtered = () => !!(V.q.trim() || V.st || V.done || V.format || V.kind);
 const hits = (words, hay) => words.every(w => (' ' + hay).includes(' ' + w));
 const doneCol = () => V.tab === 'all' ? { done: 'Finished' } : col(V.tab);
 
 function rowsNow() {
   const words = low(V.q).split(' ').filter(Boolean), loose = words.length > 1 ? titleKey(V.q).split(' ') : null;
   const found = (title, rest) => hits(words, low(title) + ' ' + rest) || (loose && hits(loose, titleKey(title)));
-  const ok = i => (!V.st || (V.st === 'own') === i.owned) && (!V.format || i.format === V.format) && (!V.genre || i.genre === V.genre);
+  const ok = i => (!V.st || (V.st === 'own') === i.owned) && (!V.format || i.format === V.format);
   const done = d => !V.done || d === (V.done === 'yes');
   const out = [];
   for (const i of inTab()) {
     if (!ok(i)) continue;
     const kindOk = !V.kind || i.cat === 'movies' && (V.kind === 'movie' ? !i.kind : i.kind === V.kind);
-    if (kindOk && done(isDone(i)) && (!words.length || found(i.title, low([i.format, i.by, i.director, i.publisher, i.genre, i.year, i.notes].join(' '))))) out.push({ item: i, title: i.title, year: i.year, n: -1 });
+    if (kindOk && done(isDone(i)) && (!words.length || found(i.title, low([i.format, i.by, i.director, i.publisher, i.genre, i.year, i.notes, App.sagaOf(i).name].join(' '))))) out.push({ item: i, title: i.title, year: i.year, n: -1 });
     if (words.length && i.films && (!V.kind || V.kind === 'movie')) i.films.forEach((f, n) => { if (done(f.done) && found(f.title, '')) out.push({ item: i, film: f, title: f.title, year: f.year, n }); });
   }
-  const get = { title: r => App.sortKey(r.title), format: r => low(r.item.format), by: r => low(r.item.by), year: r => r.year || 9999, cond: r => low(r.item.condition), st: r => r.item.owned ? 0 : 1 }[V.sort];
-  const cmp = new Intl.Collator(undefined, { numeric: true }).compare, keyed = out.map(r => [get(r), App.sortKey(r.title), r]);
-  return keyed.sort((a, b) => (typeof a[0] === 'number' ? a[0] - b[0] : cmp(a[0], b[0])) * V.dir || cmp(a[1], b[1])).map(x => x[2]);
+  const get = { title: () => 0, format: r => low(r.item.format), by: r => low(r.item.by), year: r => r.year || 9999, cond: r => low(r.item.condition), st: r => r.item.owned ? 0 : 1 }[V.sort];
+  const cmp = new Intl.Collator(undefined, { numeric: true }).compare, keyed = out.map(r => [get(r), App.titleOrder(r.item, r.film), r]), title = V.sort === 'title' ? V.dir : 1;
+  return keyed.sort((a, b) => (typeof a[0] === 'number' ? a[0] - b[0] : cmp(a[0], b[0])) * V.dir || App.byTitleOrder(a[1], b[1]) * title).map(x => x[2]);
 }
 const under = r => {
   const i = r.item;
@@ -91,7 +93,7 @@ const under = r => {
   return i.kind === 'tv' ? { text: 'TV show' } : null;
 };
 const heading = () => { const l = curList(); return l ? l.name : V.g !== null && by() ? V.g || noName(V.tab) : V.tab === 'all' ? 'Everything' : V.tab === 'stats' ? 'Statistics' : V.tab === 'settings' ? 'Settings' : col(V.tab).name; };
-const filterWords = () => [V.st && (V.st === 'own' ? 'Owned' : 'Wanted'), V.kind && { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind], V.format, V.genre, V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol())), V.q.trim() && `Search: ${V.q.trim()}`].filter(Boolean);
+const filterWords = () => [V.st && (V.st === 'own' ? 'Owned' : 'Wanted'), V.kind && { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind], V.format, V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol())), V.q.trim() && `Search: ${V.q.trim()}`].filter(Boolean);
 
 /* ---------- Side ---------- */
 function renderSide() {
@@ -142,10 +144,9 @@ function catalogView() {
     h('div', { class: 'filters' }, seg('Owned or wanted', [['', 'All'], ['own', 'Owned'], ['want', 'Wanted']], V.st, st => set({ st })),
       h('input', { class: 'fld q', type: 'search', 'aria-label': 'Search', placeholder: 'Search', 'data-k': 'q', value: V.q, onInput: e => { V.q = e.target.value; V.more = false; results(box); } }),
       select('Finished or not', [['', `${c.done} or not`], ['yes', c.done], ['no', App.notDone(c)]], V.done, done => set({ done })),
-      select('Genre', [['', 'Any genre'], ...uniq('genre').map(g => [g, g])], V.genre, genre => set({ genre })),
       h('span', { id: 'clear' })),
     h('div', { class: 'row groupby' }, V.g === null && [h('b', null, 'Group by'), seg('Group by', [['', 'Nothing'], ...groups], g, k => { remember('groupBy', k); set({ by: null, more: false }); }), split && !App.isTime(g) && select('Order', [['', 'A to Z'], ['most', 'Most first']], S().groupSort || '', x => { S().groupSort = x; App.saveSettings(); renderMain(); }, 'fld auto')],
-      !split && tiled() && [h('b', null, 'Sort by'), select('Sort by', [['title', 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')],
+      !split && tiled() && [h('b', null, 'Sort by'), select('Sort by', [['title', g === 'series' && V.g ? 'Series order' : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')],
       h('div', { class: 'view' }, seg('View', [['tiles', 'Tiles'], ['list', 'List']], tiled() ? 'tiles' : 'list', x => { remember('view', x); renderMain(); }))),
     V.tab === 'anime' && g === 'director' && fillDirectors(),
     V.tab === 'movies' && h('div', { class: 'row' }, seg('Kind', [['', 'Everything'], ['movie', 'Movies'], ['tv', 'TV shows'], ['box', 'Box sets']], V.kind, kind => set({ kind }))),
@@ -175,14 +176,14 @@ function results(box, th, clearBox) {
 /* The rows on screen, split into their groups and still in the order the columns are sorted. */
 const grouped = (rows, k) => { const at = new Map(); rows.forEach(r => at.set(r.item, [...(at.get(r.item) || []), r])); return App.group([...at.keys()], k, App.isTime(k) ? '' : S().groupSort).map(g => ({ name: g.name || noName(V.tab), id: g.name, items: g.items, rows: g.items.flatMap(i => at.get(i)) })); };
 const tally = items => { const own = items.filter(i => i.owned).length, want = items.length - own; return [own && `${own.toLocaleString()} owned`, want && `${want.toLocaleString()} wanted`].filter(Boolean).join(', '); };
-const enter = (id, k) => { if (k === 'cat') return go(App.COLLECTIONS.find(c => c.name === id).id); Object.assign(V, { g: id, q: '', format: k === 'format' ? '' : V.format, more: false, sort: 'year', dir: 1 }); render(); window.scrollTo(0, 0); };
+const enter = (id, k) => { if (k === 'cat') return go(App.COLLECTIONS.find(c => c.name === id).id); Object.assign(V, { g: id, q: '', format: k === 'format' ? '' : V.format, more: false, sort: inside(k), dir: 1 }); render(); window.scrollTo(0, 0); };
 const groupIcon = (id, k, size) => k === 'cat' ? App.icon((App.COLLECTIONS.find(c => c.name === id) || {}).id, size) : k === 'format' && id && App.icon(id, size, V.tab);
 const groupRow = (p, k) => h('tr', { class: 'grp', onClick: () => enter(p.id, k) }, h('th', { class: 'c-title', scope: 'rowgroup' }, h('span', { class: 'cell' }, groupIcon(p.id, k, 26), h('button', { type: 'button', 'data-k': 'g:' + p.id, onClick: e => { e.stopPropagation(); enter(p.id, k); } }, p.name), h('span', { class: 'mute' }, tally(p.items)))), ['fmt', 'by', 'year', 'cond', 'stat'].map(c => h('td', { class: 'c-' + c })));
 const groupTiles = (rows, k) => h('div', { class: 'groups' }, grouped(rows, k).map(({ name, id, items }) => {
   const pics = items.slice().sort((a, b) => !!b.pic - !!a.pic || b.owned - a.owned).slice(0, 3);
   return h('button', { type: 'button', 'data-k': 'g:' + id, onClick: () => enter(id, k) }, h('span', { class: 'fan n' + pics.length }, pics.map(i => cover(i)).reverse()), h('span', { class: 'gname' }, groupIcon(id, k, 28), h('b', null, name)), h('span', { class: 'mute' }, tally(items)));
 }));
-/* Covers. Opening a group sorts it from oldest to newest, like a shelf of one artist's albums. */
+/* Covers, like a shelf of one artist's albums. */
 const shelfOf = rows => h('div', { class: 'shelf' }, rows.map(r => { const i = r.item, u = r.film && under(r); return h('button', { type: 'button', class: i.owned ? '' : 'w', 'data-k': 'c:' + i.id + ':' + r.n, onClick: () => itemView(i.id, r.n) }, h('span', { class: 'stand' }, cover(i, r.film && r.film.title)), h('span', { class: 'cap' }, h('b', null, r.title), u && h('span', { class: 'mute' }, u.text), h('span', { class: 'mute' }, [r.year, by() !== 'format' && i.format].filter(Boolean).join(', ')), !i.owned && h('span', { class: 'stat w' }, 'Wanted'))); }));
 
 /* Anime added before the app kept directors can catch up in one go. */
@@ -290,7 +291,7 @@ function itemView(id, film) {
     if (!i) { queueMicrotask(() => v.close()); return []; }
     const c = col(i.cat), pic = picOf(i), patch = (o, m) => { flushNotes(); App.patch(id, o); if (m) toast(m, true); };
     v.d.setAttribute('aria-label', i.title);
-    const facts = [[i.kind === 'box' ? 'Set released' : i.cat === 'games' ? 'Released' : 'Year', i.year], [App.madeBy(i), i.by, 'by'], ['Director', i.director, 'director'], ['Publisher', i.publisher], ['Genre', i.genre], [i.owned ? 'Condition' : 'Condition I want', i.condition], ['Most I would pay', !i.owned && i.max ? App.money(i.max) : '']].filter(f => f[1]);
+    const facts = [[i.kind === 'box' ? 'Set released' : i.cat === 'games' ? 'Released' : 'Year', i.year], [App.madeBy(i), i.by, 'by'], ['Director', i.director, 'director'], ['Publisher', i.publisher], ['Series', App.sagaOf(i).name, 'series'], ['Genre', i.genre], [i.owned ? 'Condition' : 'Condition I want', i.condition], ['Most I would pay', !i.owned && i.max ? App.money(i.max) : '']].filter(f => f[1]);
     const others = App.matches(i).filter(m => m.same), game = i.cat === 'guides' && App.gameOf(i), guides = i.cat === 'games' && App.guidesFor(i), jump = x => { flushNotes(); itemView(x.id, -1); }, word = App.partsWord(i), kind = { box: ', box set', tv: ', TV show' }[i.kind] || '';
     return h('div', { class: 'det' },
       h('div', { class: 'det-pic' }, cover(i), btn(pic ? 'Change picture' : 'Add a picture', () => pictureBox(i, i.title, pic, async r => { try { flushNotes(); App.patch(i.id, { pic: r.data ? await App.pics.keep(r.data) : '', picUrl: r.url }); } catch (e) { toast('This browser could not keep that picture.'); } }, () => { App.patch(i.id, { pic: '', picUrl: '' }); toast('Picture removed.', true); })),
@@ -299,7 +300,7 @@ function itemView(id, film) {
         h('div', { class: 'dlg-head' }, h('div', null, h('h2', null, i.title), h('div', { class: 'sub' }, App.icon(i.format, 32, i.cat), `${i.format}${kind}`)), closeBtn(v.close)),
         others.length > 0 && h('p', { class: 'warn' }, others[0].item.owned && i.owned ? `You also own this${others[0].film ? ' in ' + others[0].item.title : ` as ${others[0].item.format}`}.` : others[0].item.owned ? `${App.matchText(others[0])}.` : `This is also on your wish list${others[0].item.format ? ` (${others[0].item.format})` : ''}.`),
         h('div', { class: 'row' }, seg('Owned or wanted', [[true, 'Owned'], [false, 'Wanted']], i.owned, o => { if (o !== i.owned) { flushNotes(); setOwned(i, o); } }), !i.films && h('label', { class: 'tick', style: { padding: '0 6px' } }, h('input', { type: 'checkbox', checked: i.done, 'data-k': 'done', onChange: () => patch({ done: !i.done }) }), c.done)),
-        facts.length > 0 && h('dl', { class: 'facts' }, facts.map(([k, x, g]) => h('div', null, h('dt', null, k), h('dd', null, g && App.groupsFor(i.cat).some(y => y[0] === g) ? App.groupOf(i, g).map((name, n) => [n > 0 && ', ', h('button', { type: 'button', class: 'link', 'data-k': 'more' + g + n, title: 'See everything by ' + name, onClick: () => { flushNotes(); views.slice().forEach(w => w.close()); openGroup(i.cat, g, name); } }, name)]) : String(x))))),
+        facts.length > 0 && h('dl', { class: 'facts' }, facts.map(([k, x, g]) => h('div', null, h('dt', null, k), h('dd', null, g && App.groupsFor(i.cat).some(y => y[0] === g) ? App.groupOf(i, g).map((name, n) => [n > 0 && ', ', h('button', { type: 'button', class: 'link', 'data-k': 'more' + g + n, title: `See everything ${g === 'series' ? 'in' : 'by'} ${name}`, onClick: () => { flushNotes(); views.slice().forEach(w => w.close()); openGroup(i.cat, g, name); } }, name)]) : String(x))))),
         i.cat === 'guides' && h('p', null, game ? ['Goes with ', h('button', { type: 'button', class: 'link', 'data-k': 'togame', onClick: () => jump(game) }, game.title), `, ${game.owned ? `which you own${game.format ? ` on ${game.format}` : ''}` : 'which is on your wish list'}.`] : 'Not linked to a game in your catalog. Edit this guide to choose one.'),
         guides && h('div', { class: 'stack guides' }, h('b', null, guides.some(g => g.owned) ? 'You own a guide for this' : guides.length ? 'A guide for this is on your wish list' : 'You do not own a guide for this'),
           guides.map(g => h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', 'data-k': 'guide' + g.id, onClick: () => jump(g) }, g.title), guides.length > 1 && h('span', { class: 'mute' }, g.owned ? 'Owned' : 'Wanted'))),
@@ -328,12 +329,12 @@ function filmAdder(i, patch) {
 
 /* ---------- Add and edit ---------- */
 const OTHER = 'Something else\u2026';
-const blank = (cat, title) => ({ cat, kind: '', title: title || '', format: '', other: false, year: '', by: '', director: '', publisher: '', genre: '', condition: '', max: '', total: '', have: '', partsName: '', edition: '', game: '', films: '', pic: '', newPic: '', picUrl: '', src: null });
+const blank = (cat, title) => ({ cat, kind: '', title: title || '', format: '', other: false, year: '', by: '', director: '', publisher: '', genre: '', saga: null, place: null, condition: '', max: '', total: '', have: '', partsName: '', edition: '', game: '', films: '', pic: '', newPic: '', picUrl: '', src: null });
 function itemForm(o) {
   const edit = o.edit, last = App.settings.lastCat && App.COLLECTIONS.some(c => c.id === App.settings.lastCat) ? App.settings.lastCat : 'games';
   let f, typing = !!edit, res = [], state = '', stop = null, timer = 0, filling = false, tried = false, start = '';
   const setup = (cat, title) => { f = blank(cat, title); f.format = (App.settings.formats || {})[cat] || col(cat).formats[0]; };
-  if (edit) f = Object.assign(blank(edit.cat, edit.title), { kind: edit.kind, format: edit.format, year: edit.year, by: edit.by, director: edit.director, publisher: edit.publisher, genre: edit.genre, condition: edit.condition, max: edit.max, total: edit.series ? edit.series.total : '', have: edit.series ? App.ranges(edit.series.have).replace(/\u2013/g, '-') : '', films: (edit.films || []).map(x => x.title + (x.year ? ` (${x.year})` : '')).join('\n'), partsName: edit.partsName, edition: edit.edition, game: edit.game, pic: edit.pic, picUrl: edit.picUrl, src: edit.src });
+  if (edit) f = Object.assign(blank(edit.cat, edit.title), { kind: edit.kind, format: edit.format, year: edit.year, by: edit.by, director: edit.director, publisher: edit.publisher, genre: edit.genre, saga: edit.saga === '-' ? '' : edit.saga || null, place: edit.place === '' ? null : String(edit.place), condition: edit.condition, max: edit.max, total: edit.series ? edit.series.total : '', have: edit.series ? App.ranges(edit.series.have).replace(/\u2013/g, '-') : '', films: (edit.films || []).map(x => x.title + (x.year ? ` (${x.year})` : '')).join('\n'), partsName: edit.partsName, edition: edit.edition, game: edit.game, pic: edit.pic, picUrl: edit.picUrl, src: edit.src });
   else { setup(o.cat || last, o.title); f.game = o.game || ''; }
   let auto = !edit, shot = '';
   /* Games get their real box: the one for this system. Stops as soon as a picture is chosen by hand. */
@@ -359,7 +360,7 @@ function itemForm(o) {
   };
   const choose = async r => {
     halt(); typing = true; const src = cur().source, me = f;
-    Object.assign(f, { title: r.title, kind: r.kind || '', year: r.year || '', by: r.by || '', director: r.director || '', genre: r.genre || '', total: r.total || '', partsName: '', edition: '', picUrl: r.picUrl || '', src: r.src, fromBox: !!r.box, publisher: r.publisher || '', films: '', have: '' });
+    Object.assign(f, { title: r.title, kind: r.kind || '', year: r.year || '', by: r.by || '', director: r.director || '', genre: r.genre || '', saga: null, place: null, total: r.total || '', partsName: '', edition: '', picUrl: r.picUrl || '', src: r.src, fromBox: !!r.box, publisher: r.publisher || '', films: '', have: '' });
     if (r.systems && r.systems.length && !r.systems.includes(f.format)) f.format = r.systems.find(s => col('games').formats.includes(s)) || r.systems[0];
     if (r.format) f.format = r.format;
     auto = true; shot = r.box ? '' : f.picUrl; boxFor();
@@ -376,7 +377,7 @@ function itemForm(o) {
     if (!f.title) { v.draw(); const t = v.d.querySelector('[data-k=title]'); t.focus(); return; }
     halt();
     const total = App.hasParts(f) ? Math.min(999, Math.floor(+f.total) || 0) : 0;
-    const item = Object.assign({}, edit ? App.item(edit.id) || edit : {}, { cat: f.cat, kind: f.cat === 'movies' ? f.kind : '', title: f.title, format: (f.format === OTHER ? '' : f.format).trim(), year: f.year, by: f.by, director: f.director, publisher: f.publisher, genre: f.genre, condition: f.condition, owned, max: owned ? (edit ? edit.max : '') : String(f.max).replace(/[^0-9.]/g, ''),
+    const item = Object.assign({}, edit ? App.item(edit.id) || edit : {}, { cat: f.cat, kind: f.cat === 'movies' ? f.kind : '', title: f.title, format: (f.format === OTHER ? '' : f.format).trim(), year: f.year, by: f.by, director: f.director, publisher: f.publisher, genre: f.genre, saga: f.saga === null ? '' : f.saga.trim() || '-', place: f.place === null ? '' : f.place.trim(), condition: f.condition, owned, max: owned ? (edit ? edit.max : '') : String(f.max).replace(/[^0-9.]/g, ''),
       series: total ? { total, have: App.parseRanges(f.have, total) } : null, partsName: f.partsName, edition: f.edition, game: f.game, films: f.cat === 'movies' && f.kind === 'box' ? App.parseFilms(f.films, edit && edit.films) : null, pic: f.pic, picUrl: f.picUrl, src: f.src });
     const finish = async () => {
       if (f.cat === 'games' && auto && !f.newPic && !f.pic && !App.settings.offline && !f.picUrl) item.picUrl = await App.bestBox(f.title, item.format);
@@ -395,7 +396,11 @@ function itemForm(o) {
   };
 
   const warnBox = h('div', { 'aria-live': 'polite' }), below = h('div', { class: 'stack' }), acts = h('div', { class: 'stack' });
+  /* The series and the place are worked out from the title until something is typed over them. */
+  const saga = () => { const s = App.sagaOf({ cat: 'games', title: f.title, format: f.format, saga: f.saga === null ? '' : f.saga.trim() || '-', place: '' }); return { saga: s.name, place: s.name && s.place !== App.UNNUMBERED ? String(s.place) : '' }; };
+  const sagaIn = (k, props) => h('input', Object.assign({ class: 'fld', 'data-k': k, value: f[k] === null ? saga()[k] : f[k], onInput: e => { f[k] = e.target.value; warn(); } }, props));
   const warn = () => {
+    for (const k of ['saga', 'place']) { const n = f[k] === null && below.querySelector(`[data-k=${k}]`); if (n) n.value = saga()[k]; }
     const ms = App.matches(probe()), kids = [], see = m => h('button', { type: 'button', onClick: () => itemView(m.item.id, m.film ? m.item.films.indexOf(m.film) : -1) }, 'See it');
     if (ms.length) { const m = ms[0]; kids.push(h('p', { class: 'warn' }, App.matchText(m), '. ', see(m), ms.length > 1 && h('small', null, 'Also: ' + ms.slice(1, 5).map(x => { const t = App.matchText(x); return t.charAt(0).toLowerCase() + t.slice(1); }).join('; ') + '.'))); }
     if (f.kind === 'box' && f.cat === 'movies') {
@@ -438,9 +443,11 @@ function itemForm(o) {
           field(f.cat === 'games' ? 'System' : 'Format', f.other ? h('input', { class: 'fld', 'data-k': 'format', value: f.format, placeholder: 'Type it here', onInput: put('format') }) : select('format', [...known, OTHER].map(x => [x, x]), f.format, x => { if (x === OTHER) { f.other = true; f.format = ''; paint(); const n = v.d.querySelector('[data-k=format]'); n.focus(); } else { f.format = x; warn(); boxFor(); } })),
           text('year', 'Year', { inputmode: 'numeric', maxlength: 4 }), text('by', App.madeBy(f)), f.cat === 'anime' && text('director', 'Director'), text('publisher', 'Publisher'),
           field('Genre', [h('input', { class: 'fld', 'data-k': 'genre', list: gid, value: f.genre, onInput: put('genre') }), h('datalist', { id: gid }, genres.map(g => h('option', { value: g })))]),
+          f.cat === 'games' && field('Series', [sagaIn('saga', { list: 'sagas', autocomplete: 'off' }), h('datalist', { id: 'sagas' }, [...new Set([...App.data.items.map(i => App.sagaOf(i).name).filter(Boolean), ...App.SERIES.map(s => s.names[0])])].sort((a, b) => a.localeCompare(b)).map(g => h('option', { value: g })))]),
+          f.cat === 'games' && field('Place in the series', sagaIn('place', { inputmode: 'decimal', maxlength: 5 }), 'Use 7.5 to go between 7 and 8'),
           field('Condition', select('condition', [['', 'Not set'], ...conds.map(x => [x, x])], f.condition, x => { f.condition = x; })),
           (!edit || !edit.owned) && field('Most I would pay', h('input', { class: 'fld', inputmode: 'decimal', 'data-k': 'max', value: String(f.max), onInput: put('max') }), edit ? '' : 'Kept for wish list items'),
-          f.cat === 'guides' && h('div', { class: 'two' }, field('Goes with', select('game', [['', guess() ? `${guess().title} (found by its title)` : 'Find it by its title'], ['none', 'No game'], ...App.data.items.filter(i => i.cat === 'games').sort((a, b) => App.sortKey(a.title).localeCompare(App.sortKey(b.title))).map(i => [i.id, [i.title, i.format && `(${i.format})`, !i.owned && 'wanted'].filter(Boolean).join(' ')])], App.item(f.game) || f.game === 'none' ? f.game : '', x => { f.game = x; }))))),
+          f.cat === 'guides' && h('div', { class: 'two' }, field('Goes with', select('game', [['', guess() ? `${guess().title} (found by its title)` : 'Find it by its title'], ['none', 'No game'], ...App.data.items.filter(i => i.cat === 'games').map(i => [App.titleOrder(i), i]).sort((a, b) => App.byTitleOrder(a[0], b[0])).map(([, i]) => [i.id, [i.title, i.format && `(${i.format})`, !i.owned && 'wanted'].filter(Boolean).join(' ')])], App.item(f.game) || f.game === 'none' ? f.game : '', x => { f.game = x; }))))),
       App.hasParts(f) && h('div', { class: 'stack' },
         eds.length > 0 && h('div', { class: 'stack' }, h('b', null, 'Is it one of these?'), h('div', { class: 'chips' }, eds.map(e => h('button', { type: 'button', 'aria-pressed': String(f.edition === e.id), 'data-k': 'ed:' + e.id, onClick: () => { if (f.edition === e.id) f.edition = ''; else Object.assign(f, { edition: e.id, total: e.first.length, partsName: e.parts, format: e.format, other: false, publisher: e.publisher }); paint(); } }, App.icon(e.format, 24, f.cat), `${e.name}: ${e.first.length} from ${e.publisher}`)))),
         h('div', { class: 'three' },
@@ -510,7 +517,7 @@ const foundText = m => `${m.film ? `In ${m.item.title}` : `${m.item.format || co
 /* ---------- Pick something for me ---------- */
 function picker() {
   const listOf = s => App.data.lists.find(l => 'list:' + l.id === s);
-  const k = { from: V.tab === 'movies' && V.kind === 'tv' ? 'tv' : V.tab, genre: V.genre, format: V.format, left: false, at: '' };
+  const k = { from: V.tab === 'movies' && V.kind === 'tv' ? 'tv' : V.tab, genre: by() === 'genre' && V.g || '', format: V.format, left: false, at: '' };
   const base = () => (listOf(k.from) ? listOf(k.from).entries.filter(e => !e.done).map(e => App.item(e.item)).filter(Boolean) : App.data.items.filter(i => k.from === 'all' || (k.from === 'tv' ? i.kind === 'tv' : i.cat === k.from && i.kind !== 'tv'))).filter(i => i.owned).flatMap(i => i.films && i.films.length ? i.films.map((x, n) => ({ item: i, film: x, n, id: i.id + n, title: x.title, done: x.done })) : [{ item: i, n: -1, id: i.id, title: i.title, done: isDone(i) }]);
   const pool = () => base().filter(x => (!k.genre || x.item.genre === k.genre) && (!k.format || x.item.format === k.format) && (!k.left || !x.done));
   const roll = o => { Object.assign(k, o); const p = pool(), q = p.length > 1 ? p.filter(x => x.id !== k.at) : p; k.at = q.length ? q[Math.floor(Math.random() * q.length)].id : ''; v.draw(); };
