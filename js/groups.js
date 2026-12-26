@@ -6,10 +6,10 @@ const decade = i => i.year ? `${Math.floor(i.year / 10) * 10}s` : '';
 const people = v => v ? v.split(/\s*,\s*/).filter(Boolean) : [''];
 /* What a thing can be grouped by. `time` keeps years in order. */
 const BY = {
-  by: { of: i => i.cat === 'cds' || i.kind === 'box' ? [i.by] : people(i.by) }, director: { name: 'Director', of: i => people(i.director) }, publisher: { name: 'Publisher', of: i => [i.publisher] }, genre: { name: 'Genre', of: i => [i.genre] },
+  by: { of: i => i.cat === 'cds' || i.kind === 'box' ? [i.by] : people(i.by) }, director: { name: 'Director', of: i => people(i.director) }, publisher: { name: 'Publisher', of: i => [i.publisher] }, genre: { name: 'Genre', of: i => [i.genre] }, series: { name: 'Series', of: i => [App.sagaOf(i).name] },
   format: { name: 'Format', of: i => [i.format] }, decade: { name: 'Decade', of: i => [decade(i)], time: true }, year: { name: 'Year', of: i => [i.year ? String(i.year) : ''], time: true }, cat: { name: 'Collection', of: i => [App.col(i.cat).name] }
 };
-const FOR = { all: ['cat', 'genre', 'decade'], games: ['format', 'by', 'genre', 'decade'], guides: ['publisher', 'by', 'genre', 'decade'], movies: ['by', 'genre', 'decade', 'year'], anime: ['by', 'director', 'genre', 'decade'], manga: ['by', 'publisher', 'genre', 'decade'], books: ['by', 'genre', 'decade'], cds: ['by', 'genre', 'decade'], magazines: ['by', 'genre', 'decade'] };
+const FOR = { all: ['cat', 'genre', 'decade'], games: ['format', 'series', 'by', 'genre', 'decade'], guides: ['publisher', 'by', 'genre', 'decade'], movies: ['by', 'genre', 'decade', 'year'], anime: ['by', 'director', 'genre', 'decade'], manga: ['by', 'publisher', 'genre', 'decade'], books: ['by', 'genre', 'decade'], cds: ['by', 'genre', 'decade'], magazines: ['by', 'genre', 'decade'] };
 App.groupName = (tab, k) => k === 'by' ? App.col(tab).made : k === 'format' && tab === 'games' ? 'System' : BY[k].name;
 App.groupsFor = tab => (FOR[tab] || ['genre', 'decade']).map(k => [k, App.groupName(tab, k)]);
 App.groupOf = (i, k) => BY[k].of(i);

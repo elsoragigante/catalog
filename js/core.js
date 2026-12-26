@@ -76,8 +76,8 @@ App.today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); r
 App.webUrl = u => { try { return new URL(u).protocol === 'https:' ? String(u) : ''; } catch (e) { return ''; } };
 
 /* ---------- Shape of the data ---------- */
-/* 2 added game guides, the game a guide goes with, and names for the parts of a series. 3 added anime directors. Older data loads as it is. */
-App.VERSION = 3;
+/* 2 added game guides, the game a guide goes with, and names for the parts of a series. 3 added anime directors. 4 added the series a game is in (`saga`, because `series` is the numbered parts) and its place there. Older data loads as it is. */
+App.VERSION = 4;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n || 500) : typeof v === 'number' ? String(v) : '';
 const int = (v, a, b) => { const n = Math.floor(Number(v)); return v !== '' && v != null && n >= a && n <= b ? n : ''; };
 const cleanItem = App.cleanItem = r => {
@@ -91,6 +91,7 @@ const cleanItem = App.cleanItem = r => {
     owned: r.owned !== false, done: !!r.done, notes: str(r.notes, 20000), max: Number(r.max) > 0 ? Math.min(Number(r.max), 1e7) : '',
     series: total ? { total, have: Array.isArray(r.series.have) ? [...new Set(r.series.have.filter(n => Number.isInteger(n) && n >= 1 && n <= total))].sort((a, b) => a - b) : [] } : null,
     partsName: total && App.PARTS.includes(r.partsName) ? r.partsName : '', edition: total ? str(r.edition, 60) : '', game: cat === 'guides' ? str(r.game, 60) : '',
+    saga: cat === 'games' ? str(r.saga, 80).trim() : '', place: cat === 'games' && r.place !== '' && r.place != null && Number(r.place) >= 0 && Number(r.place) <= 999 ? Number(r.place) : '',
     films: kind === 'box' ? films || [] : null, pic: str(r.pic, 60), picUrl: App.webUrl(r.picUrl),
     src: r.src && App.webUrl(r.src.url) ? { name: str(r.src.name, 60), url: App.webUrl(r.src.url) } : null,
     added: str(r.added, 40) || new Date().toISOString()
