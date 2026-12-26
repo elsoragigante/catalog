@@ -359,10 +359,10 @@ function itemForm(o) {
   };
   const choose = async r => {
     halt(); typing = true; const src = cur().source, me = f;
-    Object.assign(f, { title: r.title, kind: r.kind || '', year: r.year || '', by: r.by || '', director: r.director || '', genre: r.genre || '', total: r.total || '', partsName: '', edition: '', picUrl: r.picUrl || '', src: r.src, publisher: r.publisher || '', films: '', have: '' });
+    Object.assign(f, { title: r.title, kind: r.kind || '', year: r.year || '', by: r.by || '', director: r.director || '', genre: r.genre || '', total: r.total || '', partsName: '', edition: '', picUrl: r.picUrl || '', src: r.src, fromBox: !!r.box, publisher: r.publisher || '', films: '', have: '' });
     if (r.systems && r.systems.length && !r.systems.includes(f.format)) f.format = r.systems.find(s => col('games').formats.includes(s)) || r.systems[0];
     if (r.format) f.format = r.format;
-    auto = true; shot = f.picUrl; boxFor();
+    auto = true; shot = r.box ? '' : f.picUrl; boxFor();
     if (!src || !src.more) return v.draw();
     filling = true; v.draw();
     try {
@@ -416,7 +416,7 @@ function itemForm(o) {
   const resultBits = () => {
     const s = cur();
     if (!s.source) { typing = true; return formBits(); }
-    const said = { busy: `Looking on ${s.source.name}\u2026`, none: `${s.source.name} has nothing by that name.`, down: `${s.source.name} did not answer. You can type the details in yourself.${s.source.key ? ' If this keeps happening, check your key in Settings.' : ''}`, key: `${s.source.name} did not accept your key. Check it in Settings.`, ok: `From ${s.source.name}.` }[state] || `Results from ${s.source.name} show up as you type.`;
+    const said = { busy: `Looking on ${s.source.name}\u2026`, none: s.source.also ? `Nothing by that name on ${s.source.also}.` : `${s.source.name} has nothing by that name.`, down: `${s.source.name} did not answer. You can type the details in yourself.${s.source.key ? ' If this keeps happening, check your key in Settings.' : ''}`, key: `${s.source.name} did not accept your key. Check it in Settings.`, ok: `From ${s.source.also || s.source.name}.` }[state] || `Results from ${s.source.name} show up as you type.`;
     return [res.length > 0 && h('div', { class: 'res' }, res.map((r, n) => {
       const m = App.matches({ title: r.title, cat: f.cat, by: r.by, year: r.year })[0], p = { cat: f.cat, title: r.title, picUrl: r.picUrl }, sys = r.systems || [];
       return h('button', { type: 'button', 'data-k': 'res' + n, onClick: () => choose(r) }, thumb(p), h('span', { class: 'grow' }, h('b', null, r.title), h('span', { class: 'mute' }, [r.sub, r.year, r.by, sys.slice(0, 5).join(', ') + (sys.length > 5 ? ` and ${sys.length - 5} more` : '')].filter(Boolean).join(', '))), m && h('span', { class: 'stat' + (m.item.owned ? '' : ' w') }, App.matchText(m, true)));
@@ -447,7 +447,7 @@ function itemForm(o) {
           f.cat !== 'magazines' && field('It comes in', select('partsName', App.PARTS.map(x => [x, x]), w, x => { f.partsName = x; paint(); })), text('total', `How many ${w} there are`, { inputmode: 'numeric', maxlength: 3 }), field(`Which ${w} you have`, h('input', { class: 'fld', 'data-k': 'have', value: f.have, placeholder: '1-5, 8', onInput: put('have') }))),
         f.cat === 'anime' && !f.edition && h('p', { class: 'mute' }, 'Count the boxes in the version you collect, not the episodes. ', !App.settings.offline && f.title.trim() && web('https://www.google.com/search?q=' + encodeURIComponent(`${f.title.trim()} ${f.format} box set list how many ${w}`), 'Look up how many there are'))),
       f.cat === 'movies' && f.kind === 'box' && (() => { const n = h('small', null, plural(App.parseFilms(f.films).length, 'movie') + ' in this set'); return h('label', { class: 'lab' }, 'Movies in the set, one on each line', h('textarea', { class: 'fld', rows: 6, 'data-k': 'films', placeholder: 'Paste or type the titles. A year in brackets is optional, like Chinatown Kid (1977)', value: f.films, onInput: e => { f.films = e.target.value; n.textContent = plural(App.parseFilms(f.films).length, 'movie') + ' in this set'; warn(); } }), n); })(),
-      !edit && h('div', { class: 'row' }, s.source && btn('Back to search', () => { typing = false; v.draw(); look(true); }), h('span', { class: 'mute' }, s.source ? (f.src ? `Filled in from ${f.src.name}. Check the format and change anything that is wrong.` : '') : s.why))
+      !edit && h('div', { class: 'row' }, s.source && btn('Back to search', () => { typing = false; v.draw(); look(true); }), h('span', { class: 'mute' }, s.source ? (f.src ? `Filled in from ${f.src.name}. Check the format and change anything that is wrong.` : f.fromBox ? 'Filled in from the box art lists, which have only the title, system and cover. Add the rest if you want it.' : '') : s.why))
     ];
   };
   const v = dialog('', edit ? 'Edit' : 'Add an item', () => {

@@ -13,7 +13,7 @@ Your collections and wish lists, in a web page that runs from this folder.
 3. Open `index.html` as before, in the same browser. Your items are still there.
 4. If anything is missing, go to Settings, Restore a backup, and choose the file from step 1. Your keys are not in it, so paste those again.
 
-**Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
+**Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. Games RAWG does not have are found in the box art lists that come with the app, with only a title, system and cover. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
 
 **Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Statistics is at the bottom of the side bar.
 

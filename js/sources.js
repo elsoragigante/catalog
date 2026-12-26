@@ -40,6 +40,22 @@ const rawg = {
   }
 };
 
+/* RAWG lacks some games, compilations above all, and then answers with others that share a word.
+   So add the names in the box art lists, and put what really matches first. */
+const games = {
+  name: 'RAWG', also: 'RAWG and the box art lists', site: rawg.site, key: 'rawg',
+  async search(text, sig) {
+    const both = await Promise.allSettled([rawg.search(text, sig), App.findBoxes(text)]);
+    if (both[0].status === 'rejected') throw both[0].reason;
+    const found = both[0].value, plain = t => App.titleKey(String(t).replace(/\s*\(\d{4}\)\s*$/, '')), want = plain(text), words = want.split(' ');
+    const fits = r => { const t = plain(r.title).split(' '); return words.every((w, i) => t.includes(w) || (i === words.length - 1 && t.some(x => x.startsWith(w)))); };
+    const have = new Set(found.map(r => plain(r.title))), boxes = (both[1].value || []).filter(b => !have.has(plain(b.title))).slice(0, 8);
+    const near = [...found.filter(fits), ...boxes], same = r => plain(r.title) === want;
+    return [...near.filter(same), ...near.filter(r => !same(r)), ...found.filter(r => !fits(r))].slice(0, 20);
+  },
+  more: (r, sig) => r.box ? Promise.resolve({}) : rawg.more(r, sig)
+};
+
 /* ---------- Movies and TV: TMDB. Takes either kind of key it hands out. ---------- */
 const tm = (path, params, sig) => {
   const k = App.keys.tmdb.trim(), long = k.length > 40;
@@ -182,7 +198,7 @@ const musicbrainz = {
     return [{ url: `https://coverartarchive.org/release-group/${id}/front-250`, label: 'Main cover' }, ...(d.releases || []).filter(r => (r['cover-art-archive'] || {}).front).slice(0, 30).map(r => ({ url: `https://coverartarchive.org/release/${r.id}/front-250`, label: [r.country, yr(r.date)].filter(Boolean).join(', ') })), ...out];
   }
 };
-App.SOURCES = { rawg, tmdb, anilist, manga, openlibrary, musicbrainz };
+App.SOURCES = { games, rawg, tmdb, anilist, manga, openlibrary, musicbrainz };
 /* The source for a collection, or why there is none right now. */
 App.sourceFor = cat => {
   const s = App.SOURCES[App.col(cat).source];
