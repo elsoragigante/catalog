@@ -7,7 +7,7 @@ const App = window.App = window.App || {};
    Items point at a collection by id. A later version can let you add your own:
    the data file already carries an (empty) `collections` list for them. */
 App.COLLECTIONS = [
-  { id: 'games', name: 'Games', one: 'game', made: 'Developer', done: 'Beaten', left: 'Only games I have not beaten', ratio: '5 / 7', source: 'rawg',
+  { id: 'games', name: 'Games', one: 'game', made: 'Developer', done: 'Beaten', left: 'Only games I have not beaten', ratio: '5 / 7', source: 'games',
     formats: ['NES', 'SNES', 'N64', 'GameCube', 'Wii', 'Switch', 'Game Boy', 'Game Boy Color', 'GBA', 'Nintendo DS', 'Nintendo 3DS', 'Master System', 'Genesis', 'Sega CD', 'Saturn', 'Dreamcast', 'Game Gear', 'PlayStation', 'PlayStation 2', 'PlayStation 3', 'PlayStation 4', 'PlayStation 5', 'PSP', 'PS Vita', 'Xbox', 'Xbox 360', 'Atari 2600', 'TurboGrafx-16', 'Neo Geo', 'PC'],
     genres: ['Action', 'Adventure', 'Fighting', 'Platformer', 'Puzzle', 'Racing', 'RPG', 'Shooter', 'Sports', 'Strategy'] },
   { id: 'guides', name: 'Game Guides', one: 'game guide', made: 'Author', done: 'Read', left: 'Only guides I have not read', ratio: '3 / 4', source: 'openlibrary',
