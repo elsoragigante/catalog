@@ -49,10 +49,22 @@ const shaped = n => { n.style.setProperty('--r', n.style.aspectRatio); const im 
 const cover = (it, title) => { const c = App.cover(title || it.title); return shaped(h('div', { class: 'cover' + (it.cat === 'cds' ? ' cd' : ''), 'aria-hidden': 'true', style: { aspectRatio: col(it.cat).ratio, background: c.art, color: c.ink } }, h('b', null, title || it.title), !title && imgOf(picOf(it)))); };
 const thumb = (it, title) => h('span', { class: 'thumb' + (it.cat === 'cds' ? ' sq' : ''), 'aria-hidden': 'true' }, h('span', { style: { background: App.cover(title || it.title).art } }, !title && imgOf(picOf(it))));
 
+/* ---------- Small menus ----------
+   One can be open at a time. It stays open through a redraw, and closes on Escape or a click elsewhere. */
+let pop = '';
+const setPop = p => { pop = p; renderMain(); if (p) { const n = document.querySelector('.pop button, .pop input'); if (n) n.focus({ preventScroll: true }); } };
+const popper = (id, cls, face, props, kids) => h('div', { class: 'pops', 'data-pop': id }, h('button', Object.assign({ type: 'button', class: cls, 'aria-expanded': String(pop === id), 'data-k': 'pop:' + id, onClick: () => setPop(pop === id ? '' : id) }, props), face), pop === id && h('div', { class: 'pop ' + id }, kids()));
+/* Closing takes only the menu away. A full redraw in the middle of a click would swallow the click. */
+const shutPop = () => { document.querySelectorAll('.pop').forEach(n => { n.parentNode.firstChild.setAttribute('aria-expanded', 'false'); n.remove(); }); pop = ''; };
+document.addEventListener('mousedown', e => { if (pop && !e.target.closest('.pops')) shutPop(); });
+document.addEventListener('focusin', e => { if (pop && !e.target.closest('.pops')) shutPop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop) { const p = pop; shutPop(); const n = document.querySelector(`[data-k="pop:${p}"]`); if (n) n.focus(); } });
+const moreMenu = acts => popper('more', 'btn dots', stroke('M5 12h.01M12 12h.01M19 12h.01'), { 'aria-label': 'More', title: 'More' }, () => acts.filter(Boolean).map(([t, sub, go]) => h('button', { type: 'button', class: 'act', 'data-k': 'act:' + t, onClick: () => { shutPop(); go(); } }, h('b', null, t), sub && h('span', { class: 'mute' }, sub))));
+
 /* ---------- What is on screen ---------- */
-const V = { tab: 'all', q: '', st: '', done: '', format: '', kind: '', sort: 'title', dir: 1, more: false, by: null, g: null, scope: 'all' };
-const fresh = { sort: 'title', dir: 1, by: null, g: null, q: '', st: '', done: '', format: '', kind: '', more: false };
-const go = tab => { Object.assign(V, fresh, { tab }); render(); window.scrollTo(0, 0); };
+const V = { tab: 'all', q: '', st: '', done: '', format: '', kind: '', gap: false, sort: 'title', dir: 1, more: false, by: null, g: null, scope: 'all' };
+const fresh = { sort: 'title', dir: 1, by: null, g: null, q: '', st: '', done: '', format: '', kind: '', gap: false, more: false };
+const go = tab => { pop = ''; Object.assign(V, fresh, { tab }); render(); window.scrollTo(0, 0); };
 const curList = () => App.data.lists.find(l => 'list:' + l.id === V.tab);
 const allTab = () => V.tab === 'all' ? App.data.items : App.data.items.filter(i => i.cat === V.tab);
 /* Grouping: the choice is remembered for each collection. V.by is one that only lasts until you leave, for links into a group.
@@ -65,7 +77,8 @@ const inTab = () => V.g === null || !by() ? allTab() : allTab().filter(i => App.
 const inside = k => k === 'series' ? 'title' : 'year';
 const openGroup = (tab, k, name, o) => { Object.assign(V, fresh, { tab, by: k, g: name, sort: inside(k) }, o); render(); window.scrollTo(0, 0); };
 const noName = tab => by() === 'series' ? 'Not in a series' : `No ${App.groupName(tab, by()).toLowerCase()} filled in`;
-const filtered = () => !!(V.q.trim() || V.st || V.done || V.format || V.kind);
+/* The details an item could still use. A box art match has only the title, system and cover. */
+const gaps = i => [[i.year, 'year'], [i.by, App.madeBy(i).toLowerCase()], [i.genre, 'genre']].filter(x => !x[0]).map(x => x[1]);
 const hits = (words, hay) => words.every(w => (' ' + hay).includes(' ' + w));
 const doneCol = () => V.tab === 'all' ? { done: 'Finished' } : col(V.tab);
 
@@ -76,7 +89,7 @@ function rowsNow() {
   const done = d => !V.done || d === (V.done === 'yes');
   const out = [];
   for (const i of inTab()) {
-    if (!ok(i)) continue;
+    if (!ok(i) || V.gap && !gaps(i).length) continue;
     const kindOk = !V.kind || i.cat === 'movies' && (V.kind === 'movie' ? !i.kind : i.kind === V.kind);
     if (kindOk && done(isDone(i)) && (!words.length || found(i.title, low([i.format, i.by, i.director, i.publisher, i.genre, i.year, i.notes, App.sagaOf(i).name].join(' '))))) out.push({ item: i, title: i.title, year: i.year, n: -1 });
     if (words.length && i.films && (!V.kind || V.kind === 'movie')) i.films.forEach((f, n) => { if (done(f.done) && found(f.title, '')) out.push({ item: i, film: f, title: f.title, year: f.year, n }); });
@@ -88,12 +101,13 @@ function rowsNow() {
 const under = r => {
   const i = r.item;
   if (r.film) return { text: `In ${i.title}`, in: true };
+  if (V.gap) return { text: 'Missing ' + gaps(i).join(', '), in: true };
   if (i.kind === 'box') return { text: `Box set, ${plural(i.films.length, 'movie')}` };
   if (i.series) return { text: `${i.kind === 'tv' ? 'TV show, ' : ''}${i.series.have.length} of ${i.series.total} ${App.partsWord(i)}` };
   return i.kind === 'tv' ? { text: 'TV show' } : null;
 };
 const heading = () => { const l = curList(); return l ? l.name : V.g !== null && by() ? V.g || noName(V.tab) : V.tab === 'all' ? 'Everything' : V.tab === 'stats' ? 'Statistics' : V.tab === 'settings' ? 'Settings' : col(V.tab).name; };
-const filterWords = () => [V.st && (V.st === 'own' ? 'Owned' : 'Wanted'), V.kind && { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind], V.format, V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol())), V.q.trim() && `Search: ${V.q.trim()}`].filter(Boolean);
+const filterWords = () => [V.st && (V.st === 'own' ? 'Owned' : 'Wanted'), V.kind && { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind], V.format, V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol())), V.gap && 'Missing details', V.q.trim() && `Search: ${V.q.trim()}`].filter(Boolean);
 
 /* ---------- Side ---------- */
 function renderSide() {
@@ -102,12 +116,10 @@ function renderSide() {
   redraw($('side'), [
     h('h1', null, 'Catalog'),
     h('nav', { class: 'nav', 'aria-label': 'Collections' }, nav('all', 'Everything', n('all'), 'all'), App.COLLECTIONS.map(c => nav(c.id, c.name, n(c.id), c.id))),
-    h('nav', { class: 'nav', 'aria-label': 'Lists' }, h('h2', null, 'Lists'), App.data.lists.map(l => nav('list:' + l.id, l.name, l.entries.filter(e => !e.done).length)), h('button', { type: 'button', class: 'side-btn', style: { justifyContent: 'center', marginTop: '6px', border: '1.5px solid var(--sidei)' }, 'data-k': 'newlist', onClick: () => listForm() }, 'New list')),
+    h('nav', { class: 'nav', 'aria-label': 'Lists' }, h('div', { class: 'side-h' }, h('h2', null, 'Lists'), h('button', { type: 'button', class: 'plus', 'aria-label': 'New list', title: 'New list', 'data-k': 'newlist', onClick: () => listForm() }, stroke('M12 5v14M5 12h14', 20))), App.data.lists.map(l => nav('list:' + l.id, l.name, l.entries.filter(e => !e.done).length))),
     h('div', { class: 'side-end' },
-      h('button', { type: 'button', class: 'side-btn', 'data-k': 'stats', 'aria-current': V.tab === 'stats' && 'page', onClick: () => go('stats') }, 'Statistics'),
-      h('button', { type: 'button', class: 'side-btn', 'data-k': 'settings', 'aria-current': V.tab === 'settings' && 'page', onClick: () => go('settings') }, 'Settings'),
-      h('button', { type: 'button', class: 'side-btn full', 'data-k': 'backup', onClick: backup }, 'Back up'),
-      h('span', null, m.changes ? `${plural(m.changes, 'change')} not backed up` : m.backup ? 'Everything is backed up' : 'Nothing to back up yet'))
+      h('nav', { class: 'nav', 'aria-label': 'More' }, [['stats', 'Statistics', 'M5 20v-8M12 20V4M19 20v-5'], ['settings', 'Settings', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5']].map(([t, name, d]) => h('button', { type: 'button', 'data-k': t, 'aria-current': V.tab === t && 'page', onClick: () => go(t) }, h('i', null, stroke(d, 20)), h('span', null, name)))),
+      h('div', { class: 'saved' }, h('span', null, m.changes ? `${plural(m.changes, 'change')} not backed up` : m.backup ? 'Everything is backed up' : 'Nothing to back up yet'), h('button', { type: 'button', class: m.changes ? 'side-btn full' : 'side-btn', 'data-k': 'backup', onClick: backup }, 'Back up')))
   ]);
 }
 function backup() { flushNotes(); if (!App.data.items.length && !App.data.lists.length) return toast('There is nothing to back up yet.'); App.backup(); toast('Backup downloaded. Keep the file somewhere safe.'); }
@@ -135,42 +147,50 @@ function catalogView() {
   if (V.tab !== 'all') forms.sort((a, b) => (rank.indexOf(a) + 1 || 99) - (rank.indexOf(b) + 1 || 99));
   const set = o => { Object.assign(V, o); renderMain(); };
   const th = (cls, w, sort, text) => h('th', { scope: 'col', class: cls, style: { width: w }, 'aria-sort': V.sort === sort ? (V.dir > 0 ? 'ascending' : 'descending') : undefined }, h('button', { type: 'button', 'data-k': 'sort:' + sort, onClick: () => set({ dir: V.sort === sort ? -V.dir : 1, sort }) }, text, V.sort === sort ? (V.dir > 0 ? ' \u2191' : ' \u2193') : ''));
-  const own = all.filter(i => i.owned).length, g = by(), groups = App.groupsFor(V.tab), split = g && V.g === null;
+  const count = o => all.filter(i => i.owned === o).length.toLocaleString(), tag = (t, n) => [t, h('span', { class: 'n' }, n)];
+  const active = [V.gap, V.kind, V.format, V.done].filter(Boolean).length, sys = V.tab === 'games' ? 'System' : 'Format', showForms = V.tab !== 'all' && forms.length > 1;
+  const g = by(), groups = App.groupsFor(V.tab), split = g && V.g === null;
   const box = h('div', { id: 'results', class: 'stack' });
   const view = [
     g && V.g !== null && h('button', { type: 'button', class: 'link back', 'data-k': 'back', onClick: () => { Object.assign(V, fresh, { by: V.by }); render(); } }, `\u2190 All ${{ all: 'of it', cds: 'CDs', movies: 'movies and TV' }[V.tab] || col(V.tab).name.toLowerCase()} by ${App.groupName(V.tab, g).toLowerCase()}`),
-    h('div', { class: 'head' }, h('h2', null, heading()), h('span', { class: 'mute' }, `${own.toLocaleString()} owned, ${(all.length - own).toLocaleString()} wanted`),
-      h('div', { class: 'row' }, btn('Print', () => printNow()), btn('Excel', () => excelNow(), '', { title: 'Download what is showing as an Excel file' }), btn('Pick something for me', () => picker()), btn('Add item', () => itemForm({ cat: one }), 'go'))),
-    h('div', { class: 'filters' }, seg('Owned or wanted', [['', 'All'], ['own', 'Owned'], ['want', 'Wanted']], V.st, st => set({ st })),
-      h('input', { class: 'fld q', type: 'search', 'aria-label': 'Search', placeholder: 'Search', 'data-k': 'q', value: V.q, onInput: e => { V.q = e.target.value; V.more = false; results(box); } }),
-      select('Finished or not', [['', `${c.done} or not`], ['yes', c.done], ['no', App.notDone(c)]], V.done, done => set({ done })),
-      h('span', { id: 'clear' })),
-    h('div', { class: 'row groupby' }, V.g === null && [h('b', null, 'Group by'), seg('Group by', [['', 'Nothing'], ...groups], g, k => { remember('groupBy', k); set({ by: null, more: false }); }), split && !App.isTime(g) && select('Order', [['', 'A to Z'], ['most', 'Most first']], S().groupSort || '', x => { S().groupSort = x; App.saveSettings(); renderMain(); }, 'fld auto')],
-      !split && tiled() && [h('b', null, 'Sort by'), select('Sort by', [['title', g === 'series' && V.g ? 'Series order' : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')],
+    h('div', { class: 'head main' }, h('h2', null, heading()),
+      h('input', { class: 'fld q', type: 'search', 'aria-label': 'Search', placeholder: `Search ${V.tab === 'all' ? 'everything' : V.tab === 'cds' ? 'CDs' : V.tab === 'movies' ? 'movies and TV' : col(V.tab).name.toLowerCase()}`, 'data-k': 'q', value: V.q, onInput: e => { V.q = e.target.value; V.more = false; results(box); } }),
+      btn('Add item', () => itemForm({ cat: one }), 'go'),
+      moreMenu([['Pick something for me', 'A random one you own', () => picker()], ['Print', 'What is showing now', () => printNow()], ['Export to Excel', 'What is showing now', () => excelNow()]])),
+    h('div', { class: 'bar' }, seg('Owned or wanted', [['', tag('All', all.length.toLocaleString())], ['own', tag('Owned', count(true))], ['want', tag('Wanted', count(false))]], V.st, st => set({ st })),
+      popper('filter', 'btn' + (active ? ' on' : ''), active ? `Filter: ${active} on` : 'Filter', {}, () => [
+        V.tab === 'movies' && h('div', { class: 'stack' }, h('b', null, 'Kind'), seg('Kind', [['', 'All'], ['movie', 'Movies'], ['tv', 'TV shows'], ['box', 'Box sets']], V.kind, kind => set({ kind }))),
+        h('div', { class: 'stack' }, h('b', null, 'Finished'), seg('Finished', [['', 'Either'], ['yes', c.done], ['no', App.notDone(c)]], V.done, done => set({ done }))),
+        h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: V.gap, 'data-k': 'gap', onChange: e => set({ gap: e.target.checked }) }), h('span', null, 'Only items missing details'), h('span', { class: 'mute num', style: { marginLeft: 'auto', fontWeight: 400 } }, String(all.filter(i => gaps(i).length).length))),
+        showForms && h('div', { class: 'stack' }, h('b', null, sys), h('div', { class: 'chips two-up', role: 'group', 'aria-label': sys }, forms.map(f => h('button', { type: 'button', 'aria-pressed': String(V.format === f), 'data-k': 'f:' + f, onClick: () => set({ format: V.format === f ? '' : f }) }, App.icon(f, 26, V.tab), h('span', { class: 'grow' }, f), h('span', { class: 'mute num' }, String(all.filter(i => i.format === f).length)))))),
+        h('div', { class: 'row foot' }, active > 0 && h('button', { type: 'button', class: 'link', 'data-k': 'popclear', onClick: () => set({ kind: '', format: '', done: '', gap: false }) }, 'Clear'), h('span', { class: 'grow' }), btn('Done', () => setPop(''), 'go'))]),
+      V.g === null && h('label', { class: 'pick' }, 'Group by', select('Group by', [['', 'Nothing'], ...groups], g, k => { remember('groupBy', k); set({ by: null, more: false }); }, 'fld auto')),
+      split && !App.isTime(g) && h('label', { class: 'pick' }, 'Order', select('Order', [['', 'A to Z'], ['most', 'Most first']], S().groupSort || '', x => { S().groupSort = x; App.saveSettings(); renderMain(); }, 'fld auto')),
+      !split && tiled() && h('label', { class: 'pick' }, 'Sort by', select('Sort by', [['title', g === 'series' && V.g ? 'Series order' : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')),
       h('div', { class: 'view' }, seg('View', [['tiles', 'Tiles'], ['list', 'List']], tiled() ? 'tiles' : 'list', x => { remember('view', x); renderMain(); }))),
+    h('div', { id: 'clear', class: 'row' }),
     V.tab === 'anime' && g === 'director' && fillDirectors(),
-    V.tab === 'movies' && h('div', { class: 'row' }, seg('Kind', [['', 'Everything'], ['movie', 'Movies'], ['tv', 'TV shows'], ['box', 'Box sets']], V.kind, kind => set({ kind }))),
-    V.tab !== 'all' && forms.length > 1 && !(split && g === 'format') && h('div', { class: 'chips', role: 'group', 'aria-label': 'System or format' }, forms.map(f => h('button', { type: 'button', 'aria-pressed': String(V.format === f), 'data-k': 'f:' + f, onClick: () => set({ format: V.format === f ? '' : f }) }, App.icon(f, 26, V.tab), f))),
     box
   ];
-  const clearIn = view.find(n => n && n.classList.contains('filters')).querySelector('#clear');
+  const clearIn = view.find(n => n && n.id === 'clear');
   results(box, th, clearIn);
   return view;
 }
-let headCells = null;
+let headCells = null, bare = true;
 function results(box, th, clearBox) {
-  if (th) headCells = () => h('tr', null, th('c-title', '34%', 'title', 'Title'), th('c-fmt', '17%', 'format', 'System or format'), th('c-by', '19%', 'by', 'Made by'), th('c-year', '8%', 'year', 'Year'), th('c-cond', '11%', 'cond', 'Condition'), th('c-stat', '11%', 'st', 'Status'));
+  if (th) headCells = bare => h('tr', null, th('c-title', bare ? '40%' : '34%', 'title', 'Title'), th('c-fmt', '19%', 'format', V.tab === 'games' ? 'System' : V.tab === 'all' ? 'System or format' : 'Format'), th('c-by', '21%', 'by', V.tab === 'all' ? 'Made by' : col(V.tab).made), th('c-year', '9%', 'year', 'Year'), !bare && th('c-cond', '10%', 'cond', 'Condition'), th('c-stat', '11%', 'st', ''));
   const rows = rowsNow(), shown = V.more ? rows : rows.slice(0, 200), clear = clearBox || $('clear');
-  if (clear) clear.replaceChildren(...(filtered() ? [btn('Clear filters', () => { Object.assign(V, fresh, { by: V.by, g: V.g, sort: V.sort, dir: V.dir }); renderMain(); })] : []));
+  bare = !rows.some(r => r.item.condition);
+  const on = [['kind', { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind]], ['format', V.format], ['done', V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol()))], ['gap', V.gap && 'Missing details']].filter(x => x[1]);
+  if (clear) clear.replaceChildren(...on.map(([k, t]) => h('button', { type: 'button', class: 'onchip', 'aria-label': `Stop filtering by ${t}`, 'data-k': 'off:' + k, onClick: () => { V[k] = ''; renderMain(); } }, t, stroke('M6 6l12 12M18 6L6 18', 16))), ...(on.length || V.q.trim() ? [h('span', { class: 'mute', 'aria-live': 'polite' }, plural(rows.length, 'match', 'matches'))] : []));
   const k = by(), split = k && V.g === null, tiles = tiled(), covers = tiles && !split;
   let left = V.more ? Infinity : 200;
   redraw(box, [
     rows.length > 0 && tiles && split && groupTiles(rows, k),
     rows.length > 0 && covers && shelfOf(shown),
-    rows.length > 0 && !tiles && h('div', { class: 'scroll', 'data-scroll': 'rows' }, h('table', { class: 't' }, h('thead', null, headCells()), split ? grouped(rows, k).map(p => { const some = p.rows.slice(0, Math.max(0, left)); left -= p.rows.length; return some.length > 0 && h('tbody', null, groupRow(p, k), some.map(rowEl)); }) : h('tbody', null, shown.map(rowEl)))),
+    rows.length > 0 && !tiles && h('div', { class: 'scroll', 'data-scroll': 'rows' }, h('table', { class: 't' }, h('thead', null, headCells(bare)), split ? grouped(rows, k).map(p => { const some = p.rows.slice(0, Math.max(0, left)); left -= p.rows.length; return some.length > 0 && h('tbody', null, groupRow(p, k), some.map(rowEl)); }) : h('tbody', null, shown.map(rowEl)))),
     rows.length > shown.length && !(tiles && split) && h('div', null, btn(`Show all ${rows.length.toLocaleString()}`, () => { V.more = true; results(box); })),
-    !rows.length && h('div', { class: 'stack', style: { alignItems: 'flex-start' } }, h('p', { style: { fontSize: '17px' } }, 'Nothing matches those filters.'), V.q.trim() && h('div', { class: 'row' }, V.tab !== 'all' && btn('Search every collection', () => { const q = V.q; Object.assign(V, fresh, { tab: 'all', q }); render(); }), btn(`Add \u201c${V.q.trim()}\u201d`, () => itemForm({ cat: V.tab === 'all' ? '' : V.tab, title: V.q.trim() })))),
-    filtered() && rows.length > 0 && h('p', { class: 'mute', 'aria-live': 'polite' }, `${plural(rows.length, 'match', 'matches')}`)
+    !rows.length && h('div', { class: 'stack', style: { alignItems: 'flex-start' } }, h('p', { style: { fontSize: '17px' } }, V.gap ? 'Nothing here is missing details.' : 'Nothing matches those filters.'), h('div', { class: 'row' }, btn('Clear filters', () => { Object.assign(V, fresh, { by: V.by, g: V.g, sort: V.sort, dir: V.dir }); renderMain(); })), V.q.trim() && h('div', { class: 'row' }, V.tab !== 'all' && btn('Search every collection', () => { const q = V.q; Object.assign(V, fresh, { tab: 'all', q }); render(); }), btn(`Add \u201c${V.q.trim()}\u201d`, () => itemForm({ cat: V.tab === 'all' ? '' : V.tab, title: V.q.trim() })))),
   ]);
 }
 /* The rows on screen, split into their groups and still in the order the columns are sorted. */
@@ -178,13 +198,13 @@ const grouped = (rows, k) => { const at = new Map(); rows.forEach(r => at.set(r.
 const tally = items => { const own = items.filter(i => i.owned).length, want = items.length - own; return [own && `${own.toLocaleString()} owned`, want && `${want.toLocaleString()} wanted`].filter(Boolean).join(', '); };
 const enter = (id, k) => { if (k === 'cat') return go(App.COLLECTIONS.find(c => c.name === id).id); Object.assign(V, { g: id, q: '', format: k === 'format' ? '' : V.format, more: false, sort: inside(k), dir: 1 }); render(); window.scrollTo(0, 0); };
 const groupIcon = (id, k, size) => k === 'cat' ? App.icon((App.COLLECTIONS.find(c => c.name === id) || {}).id, size) : k === 'format' && id && App.icon(id, size, V.tab);
-const groupRow = (p, k) => h('tr', { class: 'grp', onClick: () => enter(p.id, k) }, h('th', { class: 'c-title', scope: 'rowgroup' }, h('span', { class: 'cell' }, groupIcon(p.id, k, 26), h('button', { type: 'button', 'data-k': 'g:' + p.id, onClick: e => { e.stopPropagation(); enter(p.id, k); } }, p.name), h('span', { class: 'mute' }, tally(p.items)))), ['fmt', 'by', 'year', 'cond', 'stat'].map(c => h('td', { class: 'c-' + c })));
+const groupRow = (p, k) => h('tr', { class: 'grp', onClick: () => enter(p.id, k) }, h('th', { class: 'c-title', scope: 'rowgroup' }, h('span', { class: 'cell' }, groupIcon(p.id, k, 26), h('button', { type: 'button', 'data-k': 'g:' + p.id, onClick: e => { e.stopPropagation(); enter(p.id, k); } }, p.name), h('span', { class: 'mute' }, tally(p.items)))), ['fmt', 'by', 'year', !bare && 'cond', 'stat'].filter(Boolean).map(c => h('td', { class: 'c-' + c })));
 const groupTiles = (rows, k) => h('div', { class: 'groups' }, grouped(rows, k).map(({ name, id, items }) => {
   const pics = items.slice().sort((a, b) => !!b.pic - !!a.pic || b.owned - a.owned).slice(0, 3);
   return h('button', { type: 'button', 'data-k': 'g:' + id, onClick: () => enter(id, k) }, h('span', { class: 'fan n' + pics.length }, pics.map(i => cover(i)).reverse()), h('span', { class: 'gname' }, groupIcon(id, k, 28), h('b', null, name)), h('span', { class: 'mute' }, tally(items)));
 }));
 /* Covers, like a shelf of one artist's albums. */
-const shelfOf = rows => h('div', { class: 'shelf' }, rows.map(r => { const i = r.item, u = r.film && under(r); return h('button', { type: 'button', class: i.owned ? '' : 'w', 'data-k': 'c:' + i.id + ':' + r.n, onClick: () => itemView(i.id, r.n) }, h('span', { class: 'stand' }, cover(i, r.film && r.film.title)), h('span', { class: 'cap' }, h('b', null, r.title), u && h('span', { class: 'mute' }, u.text), h('span', { class: 'mute' }, [r.year, by() !== 'format' && i.format].filter(Boolean).join(', ')), !i.owned && h('span', { class: 'stat w' }, 'Wanted'))); }));
+const shelfOf = rows => h('div', { class: 'shelf' }, rows.map(r => { const i = r.item, u = (r.film || V.gap) && under(r); return h('button', { type: 'button', class: i.owned ? '' : 'w', 'data-k': 'c:' + i.id + ':' + r.n, onClick: () => itemView(i.id, r.n) }, h('span', { class: 'stand' }, cover(i, r.film && r.film.title)), h('span', { class: 'cap' }, h('b', null, r.title), u && h('span', { class: 'mute' }, u.text), h('span', { class: 'mute' }, [r.year, by() !== 'format' && i.format].filter(Boolean).join(', ')), !i.owned && h('span', { class: 'stat w' }, 'Wanted'))); }));
 
 /* Anime added before the app kept directors can catch up in one go. */
 const aniId = i => +((i.src && i.src.url.match(/anilist\.co\/anime\/(\d+)/)) || [])[1] || 0;
@@ -207,8 +227,8 @@ function rowEl(r) {
   return h('tr', { onClick: open },
     h('th', { scope: 'row', class: 'c-title' }, h('span', { class: 'cell' }, thumb(i, r.film && r.film.title), h('button', { type: 'button', class: 'name', 'data-k': 'r:' + k, title: r.title, onClick: e => { e.stopPropagation(); open(); } }, r.title, u && h('span', { class: u.in ? 'in' : '' }, u.text)))),
     h('td', { class: 'c-fmt' }, h('span', { class: 'cell', title: i.format }, App.icon(i.format, 30, i.cat), h('span', null, i.format))),
-    h('td', { class: 'c-by', title: i.by }, i.by), h('td', { class: 'c-year num' }, String(r.year)), h('td', { class: 'c-cond' }, i.condition),
-    h('td', { class: 'c-stat' }, h('button', { type: 'button', class: 'pill' + (i.owned ? '' : ' w'), 'data-k': 's:' + k, 'aria-label': `${i.title}: ${i.owned ? 'owned. Mark as wanted' : 'wanted. Mark as owned'}`, onClick: e => { e.stopPropagation(); setOwned(i, !i.owned); } }, i.owned ? 'Owned' : 'Wanted')));
+    h('td', { class: 'c-by', title: i.by }, i.by), h('td', { class: 'c-year num' }, String(r.year)), !bare && h('td', { class: 'c-cond' }, i.condition),
+    h('td', { class: 'c-stat' }, !i.owned && h('button', { type: 'button', class: 'pill' + (i.owned ? '' : ' w'), 'data-k': 's:' + k, 'aria-label': `${i.title}: ${i.owned ? 'owned. Mark as wanted' : 'wanted. Mark as owned'}`, onClick: e => { e.stopPropagation(); setOwned(i, !i.owned); } }, i.owned ? 'Owned' : 'Wanted')));
 }
 /* Marking something as owned is also a moment to say "you already had one". */
 function setOwned(i, owned) {
@@ -294,25 +314,25 @@ function itemView(id, film) {
     const facts = [[i.kind === 'box' ? 'Set released' : i.cat === 'games' ? 'Released' : 'Year', i.year], [App.madeBy(i), i.by, 'by'], ['Director', i.director, 'director'], ['Publisher', i.publisher], ['Series', App.sagaOf(i).name, 'series'], ['Genre', i.genre], [i.owned ? 'Condition' : 'Condition I want', i.condition], ['Most I would pay', !i.owned && i.max ? App.money(i.max) : '']].filter(f => f[1]);
     const others = App.matches(i).filter(m => m.same), game = i.cat === 'guides' && App.gameOf(i), guides = i.cat === 'games' && App.guidesFor(i), jump = x => { flushNotes(); itemView(x.id, -1); }, word = App.partsWord(i), kind = { box: ', box set', tv: ', TV show' }[i.kind] || '';
     return h('div', { class: 'det' },
-      h('div', { class: 'det-pic' }, cover(i), btn(pic ? 'Change picture' : 'Add a picture', () => pictureBox(i, i.title, pic, async r => { try { flushNotes(); App.patch(i.id, { pic: r.data ? await App.pics.keep(r.data) : '', picUrl: r.url }); } catch (e) { toast('This browser could not keep that picture.'); } }, () => { App.patch(i.id, { pic: '', picUrl: '' }); toast('Picture removed.', true); })),
+      h('div', { class: 'det-pic' }, cover(i), !pic && btn('Add a picture', () => pictureBox(i, i.title, pic, async r => { try { flushNotes(); App.patch(i.id, { pic: r.data ? await App.pics.keep(r.data) : '', picUrl: r.url }); } catch (e) { toast('This browser could not keep that picture.'); } }, () => { App.patch(i.id, { pic: '', picUrl: '' }); toast('Picture removed.', true); })),
         i.src && h('a', { href: i.src.url, target: '_blank', rel: 'noopener noreferrer', style: { color: 'inherit' } }, `Details from ${i.src.name}`)),
       h('div', { class: 'det-body' },
-        h('div', { class: 'dlg-head' }, h('div', null, h('h2', null, i.title), h('div', { class: 'sub' }, App.icon(i.format, 32, i.cat), `${i.format}${kind}`)), closeBtn(v.close)),
+        h('div', { class: 'dlg-head' }, h('div', null, h('h2', null, i.title), h('div', { class: 'sub' }, App.icon(i.format, 32, i.cat), `${i.format}${kind}`)), list && list.length > 1 && [['Previous', 'M15 5l-7 7 7 7', -1], ['Next', 'M9 5l7 7-7 7', 1]].map(([t, d, n]) => h('button', { type: 'button', class: 'close', 'aria-label': t, title: t, 'data-k': t, onClick: () => move(n) }, stroke(d))), closeBtn(v.close)),
         others.length > 0 && h('p', { class: 'warn' }, others[0].item.owned && i.owned ? `You also own this${others[0].film ? ' in ' + others[0].item.title : ` as ${others[0].item.format}`}.` : others[0].item.owned ? `${App.matchText(others[0])}.` : `This is also on your wish list${others[0].item.format ? ` (${others[0].item.format})` : ''}.`),
         h('div', { class: 'row' }, seg('Owned or wanted', [[true, 'Owned'], [false, 'Wanted']], i.owned, o => { if (o !== i.owned) { flushNotes(); setOwned(i, o); } }), !i.films && h('label', { class: 'tick', style: { padding: '0 6px' } }, h('input', { type: 'checkbox', checked: i.done, 'data-k': 'done', onChange: () => patch({ done: !i.done }) }), c.done)),
         facts.length > 0 && h('dl', { class: 'facts' }, facts.map(([k, x, g]) => h('div', null, h('dt', null, k), h('dd', null, g && App.groupsFor(i.cat).some(y => y[0] === g) ? App.groupOf(i, g).map((name, n) => [n > 0 && ', ', h('button', { type: 'button', class: 'link', 'data-k': 'more' + g + n, title: `See everything ${g === 'series' ? 'in' : 'by'} ${name}`, onClick: () => { flushNotes(); views.slice().forEach(w => w.close()); openGroup(i.cat, g, name); } }, name)]) : String(x))))),
         i.cat === 'guides' && h('p', null, game ? ['Goes with ', h('button', { type: 'button', class: 'link', 'data-k': 'togame', onClick: () => jump(game) }, game.title), `, ${game.owned ? `which you own${game.format ? ` on ${game.format}` : ''}` : 'which is on your wish list'}.`] : 'Not linked to a game in your catalog. Edit this guide to choose one.'),
-        guides && h('div', { class: 'stack guides' }, h('b', null, guides.some(g => g.owned) ? 'You own a guide for this' : guides.length ? 'A guide for this is on your wish list' : 'You do not own a guide for this'),
+        guides && h('div', { class: 'row guides' }, h('b', null, guides.some(g => g.owned) ? 'Guide you own:' : guides.length ? 'Guide you want:' : 'No guide for this yet.'),
           guides.map(g => h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', 'data-k': 'guide' + g.id, onClick: () => jump(g) }, g.title), guides.length > 1 && h('span', { class: 'mute' }, g.owned ? 'Owned' : 'Wanted'))),
-          h('div', null, btn(guides.length ? 'Add another guide' : 'Add a guide', () => { flushNotes(); itemForm({ cat: 'guides', title: i.title, game: i.id }); }))),
+          h('button', { type: 'button', class: 'link plain', 'data-k': 'addguide', onClick: () => { flushNotes(); itemForm({ cat: 'guides', title: i.title, game: i.id }); } }, guides.length ? 'Add another' : 'Add one')),
         i.films && h('div', { class: 'stack' }, h('b', null, i.films.length ? `${plural(i.films.length, 'movie')} in this set. Tick the ones you have watched.` : 'No movies in this set yet.'),
           h('div', { class: 'films' }, i.films.map((f, n) => h('label', { class: n === film ? 'hit' : '' }, h('input', { type: 'checkbox', checked: f.done, 'data-k': 'film' + n, onChange: () => patch({ films: i.films.map((x, m) => m === n ? Object.assign({}, x, { done: !x.done }) : x) }) }), h('span', null, f.title), h('i', { class: 'num' }, String(f.year))))),
           filmAdder(i, patch)),
         i.series && h('div', { class: 'stack' }, h('div', { class: 'row' }, h('b', null, `${i.series.have.length} of ${i.series.total} ${word}. Click one when you get it.`), i.series.have.length < i.series.total && h('button', { type: 'button', class: 'link', 'data-k': 'allparts', onClick: () => patch({ series: { total: i.series.total, have: App.parseRanges('1-' + i.series.total, i.series.total) } }, `All ${i.series.total} ${word} marked.`) }, 'I have them all')),
           h('div', { class: 'parts', 'data-scroll': 'parts' }, Array.from({ length: i.series.total }, (_, n) => n + 1).map(n => { const on = i.series.have.includes(n); return h('button', { type: 'button', 'aria-pressed': String(on), title: App.partText(i, n), 'aria-label': [n, App.partText(i, n), on ? 'owned' : 'missing'].filter(Boolean).join(', '), 'data-k': 'part' + n, onClick: () => patch({ series: { total: i.series.total, have: on ? i.series.have.filter(x => x !== n) : [...i.series.have, n].sort((a, b) => a - b) } }) }, String(n)); })),
           App.partText(i, 1) && i.series.have.length < i.series.total && h('p', { class: 'mute' }, 'Still missing: ' + App.missing(i.series).slice(0, 4).map(n => `${n} (${App.partText(i, n).toLowerCase()})`).join(', ') + (App.missing(i.series).length > 4 ? ` and ${App.missing(i.series).length - 4} more` : ''))),
-        field('Notes', h('textarea', { class: 'fld', rows: 3, placeholder: 'Anything you want to remember', 'data-k': 'notes', value: notes && notes.id === id ? notes.text : i.notes, onInput: e => { if (notes) clearTimeout(notes.t); notes = { id, text: e.target.value, t: setTimeout(flushNotes, 800) }; } })),
-        h('div', { class: 'row' }, list && list.length > 1 && [btn('Previous', () => move(-1)), btn('Next', () => move(1))], h('span', { class: 'grow' }), btn('Delete', () => { flushNotes(); v.close(); App.remove(id); toast(`${i.title} was deleted.`, true); }, 'risk'), btn('Edit', () => { flushNotes(); itemForm({ edit: App.item(id) }); }))));
+        field('Notes', h('textarea', { class: 'fld', rows: 2, placeholder: 'Anything you want to remember', 'data-k': 'notes', value: notes && notes.id === id ? notes.text : i.notes, onInput: e => { if (notes) clearTimeout(notes.t); notes = { id, text: e.target.value, t: setTimeout(flushNotes, 800) }; } })),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'link risky', 'data-k': 'delete', onClick: () => { flushNotes(); const gone = () => { v.close(); App.remove(id); toast(`${i.title} was deleted.`, true); }; if (S().noAsk) return gone(); let never = false; const q = dialog('slim', 'Delete this?', () => h('div', { class: 'dlg' }, h('h2', null, `Delete ${i.title}?`), h('p', null, 'Its notes and picture go too. You can still undo right after.'), h('label', { class: 'tick' }, h('input', { type: 'checkbox', 'data-k': 'never', onChange: e => { never = e.target.checked; } }), 'Never ask again'), h('div', { class: 'row' }, btn('Delete', () => { if (never) { S().noAsk = true; App.saveSettings(); } q.close(); gone(); }, 'risk'), btn('Cancel', () => q.close(), '', { 'data-first': true }))), { easy: true }); } }, 'Delete'), h('span', { class: 'grow' }), btn('Edit', () => { flushNotes(); itemForm({ edit: App.item(id) }); }))));
   }, { easy: true, live: true, closed: flushNotes });
 }
 function filmAdder(i, patch) {
@@ -332,7 +352,7 @@ const OTHER = 'Something else\u2026';
 const blank = (cat, title) => ({ cat, kind: '', title: title || '', format: '', other: false, year: '', by: '', director: '', publisher: '', genre: '', saga: null, place: null, condition: '', max: '', total: '', have: '', partsName: '', edition: '', game: '', films: '', pic: '', newPic: '', picUrl: '', src: null });
 function itemForm(o) {
   const edit = o.edit, last = App.settings.lastCat && App.COLLECTIONS.some(c => c.id === App.settings.lastCat) ? App.settings.lastCat : 'games';
-  let f, typing = !!edit, res = [], state = '', stop = null, timer = 0, filling = false, tried = false, start = '';
+  let f, extra = !!edit, typing = !!edit, res = [], state = '', stop = null, timer = 0, filling = false, tried = false, start = '';
   const setup = (cat, title) => { f = blank(cat, title); f.format = (App.settings.formats || {})[cat] || col(cat).formats[0]; };
   if (edit) f = Object.assign(blank(edit.cat, edit.title), { kind: edit.kind, format: edit.format, year: edit.year, by: edit.by, director: edit.director, publisher: edit.publisher, genre: edit.genre, saga: edit.saga === '-' ? '' : edit.saga || null, place: edit.place === '' ? null : String(edit.place), condition: edit.condition, max: edit.max, total: edit.series ? edit.series.total : '', have: edit.series ? App.ranges(edit.series.have).replace(/\u2013/g, '-') : '', films: (edit.films || []).map(x => x.title + (x.year ? ` (${x.year})` : '')).join('\n'), partsName: edit.partsName, edition: edit.edition, game: edit.game, pic: edit.pic, picUrl: edit.picUrl, src: edit.src });
   else { setup(o.cat || last, o.title); f.game = o.game || ''; }
@@ -441,12 +461,14 @@ function itemForm(o) {
         h('div', { class: 'form-pic' }, pic, btn(src ? 'Change picture' : 'Add picture', () => { const me = f; pictureBox({ cat: f.cat, kind: f.kind, title: f.title, format: f.format, by: f.by, src: f.src }, f.title, src, r => { if (me !== f) return; auto = false; f.newPic = r.data; f.pic = ''; f.picUrl = r.url; paint(); }, () => { auto = false; f.newPic = f.pic = f.picUrl = ''; paint(); }); })),
         h('div', { class: 'form-grid' },
           field(f.cat === 'games' ? 'System' : 'Format', f.other ? h('input', { class: 'fld', 'data-k': 'format', value: f.format, placeholder: 'Type it here', onInput: put('format') }) : select('format', [...known, OTHER].map(x => [x, x]), f.format, x => { if (x === OTHER) { f.other = true; f.format = ''; paint(); const n = v.d.querySelector('[data-k=format]'); n.focus(); } else { f.format = x; warn(); boxFor(); } })),
-          text('year', 'Year', { inputmode: 'numeric', maxlength: 4 }), text('by', App.madeBy(f)), f.cat === 'anime' && text('director', 'Director'), text('publisher', 'Publisher'),
+          text('year', 'Year', { inputmode: 'numeric', maxlength: 4 }), text('by', App.madeBy(f)), f.cat === 'anime' && text('director', 'Director'),
           field('Genre', [h('input', { class: 'fld', 'data-k': 'genre', list: gid, value: f.genre, onInput: put('genre') }), h('datalist', { id: gid }, genres.map(g => h('option', { value: g })))]),
-          f.cat === 'games' && field('Series', [sagaIn('saga', { list: 'sagas', autocomplete: 'off' }), h('datalist', { id: 'sagas' }, [...new Set([...App.data.items.map(i => App.sagaOf(i).name).filter(Boolean), ...App.SERIES.map(s => s.names[0])])].sort((a, b) => a.localeCompare(b)).map(g => h('option', { value: g })))]),
-          f.cat === 'games' && field('Place in the series', sagaIn('place', { inputmode: 'decimal', maxlength: 5 }), 'Use 7.5 to go between 7 and 8'),
-          field('Condition', select('condition', [['', 'Not set'], ...conds.map(x => [x, x])], f.condition, x => { f.condition = x; })),
           (!edit || !edit.owned) && field('Most I would pay', h('input', { class: 'fld', inputmode: 'decimal', 'data-k': 'max', value: String(f.max), onInput: put('max') }), edit ? '' : 'Kept for wish list items'),
+          !extra && h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', 'data-k': 'extra', onClick: () => { extra = true; paint(); } }, f.cat === 'games' ? 'More: publisher, series, condition' : 'More: publisher, condition')),
+          extra && text('publisher', 'Publisher'),
+          extra && f.cat === 'games' && field('Series', [sagaIn('saga', { list: 'sagas', autocomplete: 'off' }), h('datalist', { id: 'sagas' }, [...new Set([...App.data.items.map(i => App.sagaOf(i).name).filter(Boolean), ...App.SERIES.map(s => s.names[0])])].sort((a, b) => a.localeCompare(b)).map(g => h('option', { value: g })))]),
+          extra && f.cat === 'games' && field('Place in the series', sagaIn('place', { inputmode: 'decimal', maxlength: 5 }), 'Use 7.5 to go between 7 and 8'),
+          extra && field('Condition', select('condition', [['', 'Not set'], ...conds.map(x => [x, x])], f.condition, x => { f.condition = x; })),
           f.cat === 'guides' && h('div', { class: 'two' }, field('Goes with', select('game', [['', guess() ? `${guess().title} (found by its title)` : 'Find it by its title'], ['none', 'No game'], ...App.data.items.filter(i => i.cat === 'games').map(i => [App.titleOrder(i), i]).sort((a, b) => App.byTitleOrder(a[0], b[0])).map(([, i]) => [i.id, [i.title, i.format && `(${i.format})`, !i.owned && 'wanted'].filter(Boolean).join(' ')])], App.item(f.game) || f.game === 'none' ? f.game : '', x => { f.game = x; }))))),
       App.hasParts(f) && h('div', { class: 'stack' },
         eds.length > 0 && h('div', { class: 'stack' }, h('b', null, 'Is it one of these?'), h('div', { class: 'chips' }, eds.map(e => h('button', { type: 'button', 'aria-pressed': String(f.edition === e.id), 'data-k': 'ed:' + e.id, onClick: () => { if (f.edition === e.id) f.edition = ''; else Object.assign(f, { edition: e.id, total: e.first.length, partsName: e.parts, format: e.format, other: false, publisher: e.publisher }); paint(); } }, App.icon(e.format, 24, f.cat), `${e.name}: ${e.first.length} from ${e.publisher}`)))),
@@ -460,7 +482,7 @@ function itemForm(o) {
   const v = dialog('', edit ? 'Edit' : 'Add an item', () => {
     queueMicrotask(paint);
     return h('div', { class: 'dlg' }, dlgHead(edit ? `Edit ${edit.title}` : 'Add an item', () => { if (!guard()) v.close(); }),
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'Collection' }, App.COLLECTIONS.map(c => h('button', { type: 'button', 'aria-pressed': String(f.cat === c.id), 'data-k': 'cat:' + c.id, onClick: () => { if (f.cat === c.id) return; halt(); const std = col(f.cat).formats; f.cat = c.id; if (c.id !== 'movies') f.kind = ''; if (!c.formats.includes(f.format) || !std.length) f.format = (App.settings.formats || {})[c.id] || c.formats[0]; f.other = false; res = []; state = ''; if (!edit && !f.src) typing = false; v.draw(); look(true); } }, App.icon(c.id, 24), c.name))),
+      h('label', { class: 'pick' }, 'Collection', App.icon(f.cat, 30), select('Collection', App.COLLECTIONS.map(c => [c.id, c.name]), f.cat, x => { const c = col(x); if (f.cat === c.id) return; halt(); const std = col(f.cat).formats; f.cat = c.id; if (c.id !== 'movies') f.kind = ''; if (!c.formats.includes(f.format) || !std.length) f.format = (App.settings.formats || {})[c.id] || c.formats[0]; f.other = false; res = []; state = ''; if (!edit && !f.src) typing = false; v.draw(); look(true); }, 'fld auto')),
       field('Title', h('input', { class: 'fld', style: { height: '52px', fontSize: '18px' }, 'data-k': 'title', 'data-first': true, placeholder: 'Start typing a title', autocomplete: 'off', value: f.title, onInput: e => { f.title = e.target.value; warn(); if (!typing) look(); }, onChange: () => { if (typing) boxFor(); }, onKeydown: e => { if (e.key === 'Enter' && !typing) look(true); } }), tried && !f.title.trim() ? 'Give it a title first.' : ''),
       below, warnBox, acts);
   }, { stop: () => guard(), closed: halt });
@@ -498,14 +520,14 @@ function listView(l) {
   const some = l.entries.length > 0;
   return [
     h('div', { class: 'head' }, h('div', { class: 'grow', style: { flexBasis: '300px' } }, h('h2', null, l.name), l.about && h('p', { style: { marginTop: '6px', maxWidth: '60ch' } }, l.about)),
-      h('div', { class: 'row' }, some && btn('Print', () => App.printList(l)), some && btn('Excel', () => { App.excelList(l); toast('Excel file downloaded. Your notes are not in it.'); }), btn('Edit list', () => listForm(l)))),
+      h('div', { class: 'row' }, moreMenu([['Edit list', 'Name, purpose, check-offs', () => listForm(l)], some && ['Print', '', () => App.printList(l)], some && ['Export to Excel', '', () => { App.excelList(l); toast('Excel file downloaded. Your notes are not in it.'); }]]))),
     h('div', { class: 'stack' }, h('label', { for: 'addline', style: { fontWeight: 700 } }, 'Add to this list'), h('input', { id: 'addline', class: 'fld', style: { height: '50px', fontSize: '17px' }, 'data-k': 'addline', autocomplete: 'off', placeholder: 'Find something in your catalog, or type anything', value: adding, onInput: e => { adding = e.target.value; fill(); }, onKeydown: e => { if (e.key === 'Enter' && adding.trim()) sug.querySelector('button').click(); } }), sug),
     some && h('ul', { class: 'entries' }, l.entries.slice().sort((a, b) => a.done - b.done).map(e => {
       const i = App.item(e.item), t = i ? i.title : e.text, m = !i && App.matches({ title: t })[0];
       return h('li', { class: e.done ? 'off' : '' }, h('input', { type: 'checkbox', checked: e.done, 'aria-label': 'Done: ' + t, 'data-k': 'e:' + e.id, onChange: () => App.tick(l, e.id) }), App.icon(i ? i.format : 'note', 32, i && i.cat),
         h('div', { class: 'what' }, i ? h('button', { type: 'button', class: 'name', onClick: () => itemView(i.id, -1) }, t) : h('b', null, t), i && h('div', { class: 'mute' }, [i.format, i.year].filter(Boolean).join(', ')),
           h('input', { class: 'jot', 'aria-label': 'Note about ' + t, placeholder: 'Add a note', value: e.note, 'data-k': 'j:' + e.id, onChange: x => change(e, { note: x.target.value }), onKeydown: x => { if (x.key === 'Enter') x.target.blur(); } })),
-        i ? h('span', { class: 'stat' + (i.owned ? '' : ' w') }, i.owned ? 'Owned' : 'Wanted') : [m && h('button', { type: 'button', class: 'link', onClick: () => change(e, { item: m.item.id, done: l.marks ? isDone(m.item) : e.done }), title: 'Use the item from your catalog here' }, foundText(m)), btn('Add to catalog', () => itemForm({ title: t, entry: { list: l.id, id: e.id } }), '', { 'data-k': 'w:' + e.id })],
+        i ? !i.owned && h('span', { class: 'stat w' }, 'Wanted') : [m && h('button', { type: 'button', class: 'link', onClick: () => change(e, { item: m.item.id, done: l.marks ? isDone(m.item) : e.done }), title: 'Use the item from your catalog here' }, foundText(m)), btn('Add to catalog', () => itemForm({ title: t, entry: { list: l.id, id: e.id } }), '', { 'data-k': 'w:' + e.id })],
         h('button', { type: 'button', class: 'x mute', 'aria-label': `Remove ${t} from this list`, onClick: () => { App.patchList(l.id, { entries: l.entries.filter(x => x.id !== e.id) }); toast(`Removed ${t} from this list.`, true); } }, stroke('M6 6l12 12M18 6L6 18')));
     })),
     !some && h('p', { class: 'mute', style: { fontSize: '17px' } }, 'Nothing here yet. Add things from your catalog, or type a title you do not want to forget.'),
@@ -569,8 +591,7 @@ function statsView() {
   const thisYear = own.filter(i => new Date(i.added).getFullYear() === now.getFullYear()).length;
   const big = (n, t, go) => h('button', { type: 'button', onClick: go }, h('b', null, n), h('span', null, t)), first = pie(everything ? 'games' : tab);
   return [
-    h('div', { class: 'head' }, h('h2', null, 'Statistics')),
-    h('div', { class: 'chips', role: 'group', 'aria-label': 'Which collection' }, [['all', 'Everything'], ...used.map(c => [c.id, c.name])].map(([id, t]) => h('button', { type: 'button', 'aria-pressed': String(tab === id), 'data-k': 'sc:' + id, onClick: () => { V.scope = id; renderMain(); } }, App.icon(id, 24), t))),
+    h('div', { class: 'head' }, h('h2', null, 'Statistics'), h('label', { class: 'pick' }, 'for', select('Which collection', [['all', 'Everything'], ...used.map(c => [c.id, c.name])], tab, x => { V.scope = x; renderMain(); }, 'fld auto'))),
     h('div', { class: 'bigs' }, big(own.length.toLocaleString(), 'owned', () => show(tab)), big(want.length.toLocaleString(), 'wanted', () => show(tab, { st: 'want' })), big(pct(done, own.length) + '%', everything ? 'finished' : c.done.toLowerCase(), () => show(tab, { done: 'yes' })), big(thisYear.toLocaleString(), 'added this year', () => show(tab)), cost > 0 && big(App.money(cost), 'most your wish list could cost', () => show(tab, { st: 'want' }))),
     h('div', { class: 'charts' },
       first.length > 1 && block('wide', everything || tab === 'games' ? 'Games by system' : `${names(tab)} by format`, '', donut(first, first.reduce((a, p) => a + p.n, 0), everything || tab === 'games' ? 'games' : tab === 'movies' ? 'titles' : names(tab).toLowerCase() === 'cds' ? 'CDs' : names(tab).toLowerCase())),
@@ -598,12 +619,14 @@ function settingsView() {
     h('section', { class: 'set first' }, h('h3', null, 'Colors'), h('div', { class: 'themes' }, THEMES.map(([id, name, a, b, c]) => h('button', { type: 'button', 'aria-pressed': String(S.theme === id), 'data-k': 'th:' + id, onClick: () => set({ theme: id }) }, h('i', { 'aria-hidden': 'true' }, h('b', { style: { background: a } }), h('u', { style: { background: b } }, h('s', { style: { background: c } }))), h('span', null, name))))),
     h('section', { class: 'set' }, h('h3', null, 'Your data'), h('p', { class: 'mute' }, 'Everything lives in this browser, on this computer. A backup is one file with all your items, lists and pictures, and it can be restored in any browser.'),
       h('div', { class: 'row' }, btn('Back up now', backup, 'go'), btn('Restore a backup', restore), btn('Export everything to Excel', () => { if (!App.data.items.length) return toast('There is nothing to export yet.'); App.excelAll(); toast('Excel file downloaded. Your notes are not in it.'); })),
-      h('p', { class: 'mute' }, 'The Excel file has one tab for each collection. To export only some things, filter a collection and use its Excel button.'),
+      h('p', { class: 'mute' }, 'The Excel file has one tab for each collection. To export only some things, filter a collection and choose Export to Excel from its … menu.'),
       App.meta.backup && h('p', null, `Last backup: ${new Date(App.meta.backup).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}`)),
+    h('section', { class: 'set' }, h('h3', null, 'Tidying up'), (n => h('div', { class: 'row' }, h('span', null, n ? `${plural(n, 'item is', 'items are')} missing a year, maker or genre.` : 'Every item has its details filled in.'), n > 0 && btn('Show them', () => { go('all'); V.gap = true; render(); })))(App.data.items.filter(i => gaps(i).length).length),
+      h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: !S.noAsk, 'data-k': 'ask', onChange: e => set({ noAsk: !e.target.checked }) }), 'Ask before deleting an item')),
     h('section', { class: 'set' }, h('h3', null, 'Filling in details'),
       h('label', { class: 'tick', style: { fontSize: '17px', fontWeight: 700 } }, h('input', { type: 'checkbox', checked: S.offline, 'data-k': 'offline', onChange: e => set({ offline: e.target.checked }) }), h('span', null, 'Offline mode', h('span', { class: 'mute', style: { display: 'block', fontSize: '15px', fontWeight: 400 } }, 'Never look anything up. Adding an item always opens the form you fill in yourself.'))),
-      h('div', { class: 'keys' + (S.offline ? ' off' : '') }, h('div', { class: 'scroll' }, h('table', { class: 't', style: { minWidth: '560px' } }, h('thead', null, h('tr', null, h('th', { scope: 'col', style: { width: '26%' } }, 'Collection'), h('th', { scope: 'col', style: { width: '20%' } }, 'Source'), h('th', { scope: 'col' }, 'Key'))), h('tbody', null,
-        line('Games', web('https://rawg.io', 'RAWG'), key('rawg', 'RAWG', 'https://rawg.io/apidocs')), line('Movies and TV', web('https://www.themoviedb.org', 'TMDB'), key('tmdb', 'TMDB', 'https://www.themoviedb.org/settings/api')), line('Anime', web('https://anilist.co', 'AniList'), 'No key needed'), line('Manga', [web('https://anilist.co', 'AniList'), ', ', web('https://openlibrary.org', 'Open Library')], 'No key needed'), line('CDs', web('https://musicbrainz.org', 'MusicBrainz'), 'No key needed'), line('Books and game guides', web('https://openlibrary.org', 'Open Library'), 'No key needed'), line('Magazines', 'None', 'You type these in'))))),
+      h('div', { class: 'keys two-keys' + (S.offline ? ' off' : '') }, field('RAWG key, for games', key('rawg', 'RAWG', 'https://rawg.io/apidocs')), field('TMDB key, for movies and TV', key('tmdb', 'TMDB', 'https://www.themoviedb.org/settings/api'))),
+      h('p', null, 'Anime, manga, books, game guides and CDs look things up without a key. You type magazines in yourself.'),
       h('p', { class: 'mute' }, 'Without a key, or when a source does not answer, you get the form to fill in yourself. Keys stay in this browser and are left out of your backup file. Only the title you search for is sent, and only while you are adding something or choosing a picture.')),
     h('section', { class: 'set' }, h('h3', null, 'Credits'),
       !S.offline && h('img', { src: 'https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg', alt: 'TMDB', width: 130, style: { background: '#fff', borderRadius: '4px', padding: '6px' }, onError: e => e.target.remove() }),

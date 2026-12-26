@@ -19,6 +19,10 @@ Your collections and wish lists, in a web page that runs from this folder.
 
 **Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Statistics is at the bottom of the side bar.
 
+**Filters and the … menu:** Filter holds finished or not, system or format, movies or TV, and items missing details. What is on shows under the bar, with an × to remove it. The … menu has Pick something for me, Print and Export to Excel.
+
+**Tidying up:** Settings counts the items that are missing a year, maker or genre, and Show them lists them. Delete asks first. If you choose Never ask again, Settings can turn the question back on.
+
 **Shortcuts:** `/` search, Cmd+S back up, Cmd+Z undo, Shift+Cmd+Z redo.
 
 ## For later changes
