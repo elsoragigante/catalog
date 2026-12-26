@@ -25,6 +25,7 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 
 - `js/core.js`: the collections, the data, saving, undo, and the "you already own this" check
 - `js/icons.js`: the symbols and the drawn covers
+- `mac-icon.png`: the icon for a Mac alias to `index.html`. To use it, copy the picture in Preview, then paste it over the small icon in the alias's Get Info window
 - `js/pics.js`: pictures (kept in IndexedDB, 400 pixels at most)
 - `js/sources.js`: the lookups
 - `js/editions.js`: DVD and Blu-ray sets it knows by heart. Add a line to teach it another
