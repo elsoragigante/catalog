@@ -62,40 +62,54 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop) { con
 const moreMenu = acts => popper('more', 'btn dots', stroke('M5 12h.01M12 12h.01M19 12h.01'), { 'aria-label': 'More', title: 'More' }, () => acts.filter(Boolean).map(([t, sub, go]) => h('button', { type: 'button', class: 'act', 'data-k': 'act:' + t, onClick: () => { shutPop(); go(); } }, h('b', null, t), sub && h('span', { class: 'mute' }, sub))));
 
 /* ---------- What is on screen ---------- */
-const V = { tab: 'all', q: '', st: '', done: '', format: '', kind: '', gap: false, sort: 'title', dir: 1, more: false, by: null, g: null, scope: 'all' };
-const fresh = { sort: 'title', dir: 1, by: null, g: null, q: '', st: '', done: '', format: '', kind: '', gap: false, more: false };
+/* `f` holds the filters that share their names with Group by, such as { format: 'SNES' }. '' means nothing filled in. Replace it, never change it in place. */
+const fresh = { sort: 'title', dir: 1, by: null, path: [], q: '', st: '', done: '', f: {}, kind: '', gap: false, more: false };
+const V = Object.assign({ tab: 'all', scope: 'all' }, fresh);
 const go = tab => { pop = ''; Object.assign(V, fresh, { tab }); render(); window.scrollTo(0, 0); };
 const curList = () => App.data.lists.find(l => 'list:' + l.id === V.tab);
 const allTab = () => V.tab === 'all' ? App.data.items : App.data.items.filter(i => i.cat === V.tab);
-/* Grouping: the choice is remembered for each collection. V.by is one that only lasts until you leave, for links into a group.
-   V.g is the group that is open. The view is remembered too: tiles once things are grouped, else the list, until you choose. */
-const S = () => App.settings, by = () => { const k = V.by === null ? (S().groupBy || {})[V.tab] : V.by; return App.groupsFor(V.tab).some(g => g[0] === k) ? k : ''; };
+/* Grouping: the choice is remembered for each collection. V.by is one that only lasts until you leave.
+   V.path is the groups that are open, one inside the other: SNES, then Final Fantasy. Inside a group, grouping starts as nothing.
+   The view is remembered too: tiles once things are grouped, else the list, until you choose. */
+const S = () => App.settings, last = () => V.path[V.path.length - 1], opened = k => V.path.some(p => p.k === k), groupChoices = () => App.groupsFor(V.tab).filter(g => !opened(g[0]));
+const by = () => { const k = V.by === null && !last() ? (S().groupBy || {})[V.tab] : V.by; return groupChoices().some(g => g[0] === k) ? k : ''; };
 const remember = (what, v) => { S()[what] = Object.assign({}, S()[what], { [V.tab]: v }); App.saveSettings(); };
-const tiled = () => ((S().view || {})[V.tab] || (by() ? 'tiles' : 'list')) === 'tiles';
-const inTab = () => V.g === null || !by() ? allTab() : allTab().filter(i => App.groupOf(i, by()).some(x => App.sameName(x) === App.sameName(V.g)));
+const tiled = () => ((S().view || {})[V.tab] || (last() || by() ? 'tiles' : 'list')) === 'tiles';
+const isIn = (i, k, name) => App.groupOf(i, k).some(x => App.sameName(x) === App.sameName(name));
+const inTab = () => allTab().filter(i => V.path.every(p => isIn(i, p.k, p.name)));
+/* Series order counts only where a series is what you are looking at. Everywhere else a title is just a title. */
+const inSeries = () => by() === 'series' || opened('series') || !!V.f.series;
 /* An open group goes from oldest to newest, but a series has an order of its own. */
-const inside = k => k === 'series' ? 'title' : 'year';
-const openGroup = (tab, k, name, o) => { Object.assign(V, fresh, { tab, by: k, g: name, sort: inside(k) }, o); render(); window.scrollTo(0, 0); };
-const noName = tab => by() === 'series' ? 'Not in a series' : `No ${App.groupName(tab, by()).toLowerCase()} filled in`;
+const inside = () => inSeries() ? 'title' : 'year';
+const regroup = k => { if (last()) V.by = k; else { remember('groupBy', k); V.by = null; } V.more = false; if (k === 'series') Object.assign(V, { sort: 'title', dir: 1 }); renderMain(); };
+const filterBy = (k, name) => { const f = Object.assign({}, V.f); if (name === null) delete f[k]; else f[k] = name; Object.assign(V, { f, more: false }, k === 'series' && name && { sort: 'title', dir: 1 }); renderMain(); };
+const enterGroup = (k, name) => {
+  const f = Object.assign({}, V.f); if (k in f && App.sameName(f[k]) === App.sameName(name)) delete f[k];
+  Object.assign(V, { f, path: [...V.path, { k, name, was: { by: V.by, sort: V.sort, dir: V.dir } }], by: null, q: '', more: false, dir: 1 }); V.sort = inside();
+};
+const leaveGroup = () => { const p = last(); Object.assign(V, p.was, { path: V.path.slice(0, -1), q: '', more: false }); };
+const openGroup = (tab, k, name, o) => { Object.assign(V, fresh, { tab, by: k }, o); enterGroup(k, name); render(); window.scrollTo(0, 0); };
+const noName = (tab, k) => k === 'series' ? 'Not in a series' : `No ${App.groupName(tab, k).toLowerCase()} filled in`;
+const pathNames = () => V.path.map(p => p.name || noName(V.tab, p.k));
 /* The details an item could still use. A box art match has only the title, system and cover. */
 const gaps = i => [[i.year, 'year'], [i.by, App.madeBy(i).toLowerCase()], [i.genre, 'genre']].filter(x => !x[0]).map(x => x[1]);
 const hits = (words, hay) => words.every(w => (' ' + hay).includes(' ' + w));
 const doneCol = () => V.tab === 'all' ? { done: 'Finished' } : col(V.tab);
 
+const okDone = d => !V.done || d === (V.done === 'yes'), okKind = i => !V.kind || i.cat === 'movies' && (V.kind === 'movie' ? !i.kind : i.kind === V.kind);
+/* Every filter but the ones a movie inside a box set answers for itself. `skip` leaves one out, to count what choosing it would show. */
+const passes = (i, skip) => (!V.st || (V.st === 'own') === i.owned) && (!V.gap || gaps(i).length > 0) && Object.entries(V.f).every(([k, name]) => k === skip || isIn(i, k, name));
 function rowsNow() {
   const words = low(V.q).split(' ').filter(Boolean), loose = words.length > 1 ? titleKey(V.q).split(' ') : null;
   const found = (title, rest) => hits(words, low(title) + ' ' + rest) || (loose && hits(loose, titleKey(title)));
-  const ok = i => (!V.st || (V.st === 'own') === i.owned) && (!V.format || i.format === V.format);
-  const done = d => !V.done || d === (V.done === 'yes');
   const out = [];
   for (const i of inTab()) {
-    if (!ok(i) || V.gap && !gaps(i).length) continue;
-    const kindOk = !V.kind || i.cat === 'movies' && (V.kind === 'movie' ? !i.kind : i.kind === V.kind);
-    if (kindOk && done(isDone(i)) && (!words.length || found(i.title, low([i.format, i.by, i.director, i.publisher, i.genre, i.year, i.notes, App.sagaOf(i).name].join(' '))))) out.push({ item: i, title: i.title, year: i.year, n: -1 });
-    if (words.length && i.films && (!V.kind || V.kind === 'movie')) i.films.forEach((f, n) => { if (done(f.done) && found(f.title, '')) out.push({ item: i, film: f, title: f.title, year: f.year, n }); });
+    if (!passes(i)) continue;
+    if (okKind(i) && okDone(isDone(i)) && (!words.length || found(i.title, low([i.format, i.by, i.director, i.publisher, i.genre, i.year, i.notes, App.sagaOf(i).name].join(' '))))) out.push({ item: i, title: i.title, year: i.year, n: -1 });
+    if (words.length && i.films && (!V.kind || V.kind === 'movie')) i.films.forEach((f, n) => { if (okDone(f.done) && found(f.title, '')) out.push({ item: i, film: f, title: f.title, year: f.year, n }); });
   }
   const get = { title: () => 0, format: r => low(r.item.format), by: r => low(r.item.by), year: r => r.year || 9999, cond: r => low(r.item.condition), st: r => r.item.owned ? 0 : 1 }[V.sort];
-  const cmp = new Intl.Collator(undefined, { numeric: true }).compare, keyed = out.map(r => [get(r), App.titleOrder(r.item, r.film), r]), title = V.sort === 'title' ? V.dir : 1;
+  const cmp = new Intl.Collator(undefined, { numeric: true }).compare, series = inSeries(), keyed = out.map(r => [get(r), App.titleOrder(r.item, r.film, series), r]), title = V.sort === 'title' ? V.dir : 1;
   return keyed.sort((a, b) => (typeof a[0] === 'number' ? a[0] - b[0] : cmp(a[0], b[0])) * V.dir || App.byTitleOrder(a[1], b[1]) * title).map(x => x[2]);
 }
 const under = r => {
@@ -106,8 +120,22 @@ const under = r => {
   if (i.series) return { text: `${i.kind === 'tv' ? 'TV show, ' : ''}${i.series.have.length} of ${i.series.total} ${App.partsWord(i)}` };
   return i.kind === 'tv' ? { text: 'TV show' } : null;
 };
-const heading = () => { const l = curList(); return l ? l.name : V.g !== null && by() ? V.g || noName(V.tab) : V.tab === 'all' ? 'Everything' : V.tab === 'stats' ? 'Statistics' : V.tab === 'settings' ? 'Settings' : col(V.tab).name; };
-const filterWords = () => [V.st && (V.st === 'own' ? 'Owned' : 'Wanted'), V.kind && { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind], V.format, V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol())), V.gap && 'Missing details', V.q.trim() && `Search: ${V.q.trim()}`].filter(Boolean);
+const heading = () => { const l = curList(); return l ? l.name : last() ? pathNames().pop() : V.tab === 'all' ? 'Everything' : V.tab === 'stats' ? 'Statistics' : V.tab === 'settings' ? 'Settings' : col(V.tab).name; };
+/* What is on, as [which, words]. */
+const kindWord = () => ({ movie: 'Movies', tv: 'TV shows', box: 'Box sets' })[V.kind], doneWord = () => V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol()));
+const filtersOn = () => [['kind', kindWord()], ...Object.entries(V.f).map(([k, name]) => ['f:' + k, name || noName(V.tab, k)]), ['done', doneWord()], ['gap', V.gap && 'Missing details']].filter(x => x[1]);
+const filterWords = () => [...pathNames().slice(0, -1), V.st && (V.st === 'own' ? 'Owned' : 'Wanted'), ...filtersOn().map(x => x[1]), V.q.trim() && `Search: ${V.q.trim()}`].filter(Boolean);
+/* One menu for each thing you can group by. Each counts what choosing it would show with the other filters as they are. */
+function filterMenus() {
+  const all = inTab(), rank = col(V.tab).formats, place = n => rank.indexOf(n) + 1 || 99;
+  return groupChoices().map(([k, label]) => {
+    const on = k in V.f, groups = App.group(all.filter(i => passes(i, k) && okKind(i) && okDone(isDone(i))), k), cur = on && groups.find(g => App.sameName(g.name) === App.sameName(V.f[k]));
+    if (on && !cur) groups.unshift({ name: V.f[k], items: [] });
+    if (!on && groups.length < 2) return null;
+    if (k === 'format') groups.sort((a, b) => !a.name - !b.name || place(a.name) - place(b.name));
+    return field(label, select(label, [['', 'Any'], ...groups.map(g => ['=' + g.name, `${g.name || noName(V.tab, k)} (${g.items.length.toLocaleString()})`])], on ? '=' + (cur ? cur.name : V.f[k]) : '', v => filterBy(k, v ? v.slice(1) : null)));
+  }).filter(Boolean);
+}
 
 /* ---------- Side ---------- */
 function renderSide() {
@@ -136,23 +164,22 @@ function renderMain() {
   redraw($('main'), [notices(), V.tab === 'settings' ? settingsView() : V.tab === 'stats' ? statsView() : l ? listView(l) : catalogView()]);
 }
 function catalogView() {
-  if (V.g !== null && !inTab().length) V.g = null;
+  while (last() && !inTab().length) leaveGroup();
   const all = inTab(), c = doneCol(), one = V.tab === 'all' ? '' : V.tab;
   if (!all.length) return [
     h('div', { class: 'head' }, h('h2', null, heading()), h('div', { class: 'row' }, btn('Add item', () => itemForm({ cat: one }), 'go'))),
     h('div', { class: 'empty' }, h('h3', null, App.data.items.length ? `No ${low(col(V.tab).name) === 'cds' ? 'CDs' : col(V.tab).name === 'Movies and TV' ? 'movies or TV shows' : col(V.tab).name.toLowerCase()} yet` : 'Your catalog is empty'),
       h('p', null, App.data.items.length ? 'Add the first one, whether you own it or only want it.' : 'Add the first thing you own, or something you are hunting for. If you already have a backup file, restore it instead.'),
       h('div', { class: 'row' }, btn('Add the first one', () => itemForm({ cat: one }), 'go'), !App.data.items.length && btn('Restore a backup', restore)))];
-  const uniq = k => [...new Set(all.map(i => i[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b)), forms = uniq('format'), rank = col(V.tab).formats;
-  if (V.tab !== 'all') forms.sort((a, b) => (rank.indexOf(a) + 1 || 99) - (rank.indexOf(b) + 1 || 99));
   const set = o => { Object.assign(V, o); renderMain(); };
   const th = (cls, w, sort, text) => h('th', { scope: 'col', class: cls, style: { width: w }, 'aria-sort': V.sort === sort ? (V.dir > 0 ? 'ascending' : 'descending') : undefined }, h('button', { type: 'button', 'data-k': 'sort:' + sort, onClick: () => set({ dir: V.sort === sort ? -V.dir : 1, sort }) }, text, V.sort === sort ? (V.dir > 0 ? ' \u2191' : ' \u2193') : ''));
   const count = o => all.filter(i => i.owned === o).length.toLocaleString(), tag = (t, n) => [t, h('span', { class: 'n' }, n)];
-  const active = [V.gap, V.kind, V.format, V.done].filter(Boolean).length, sys = V.tab === 'games' ? 'System' : 'Format', showForms = V.tab !== 'all' && forms.length > 1;
-  const g = by(), groups = App.groupsFor(V.tab), split = g && V.g === null;
+  const active = filtersOn().length;
+  const g = by(), up = last(), menus = pop === 'filter' ? filterMenus() : [], whole = { all: 'of it', cds: 'CDs', movies: 'movies and TV' }[V.tab] || col(V.tab).name.toLowerCase();
+  const back = up && up.was.by !== '' && (up.was.by || V.path.length === 1 && (S().groupBy || {})[V.tab]), names = pathNames();
   const box = h('div', { id: 'results', class: 'stack' });
   const view = [
-    g && V.g !== null && h('button', { type: 'button', class: 'link back', 'data-k': 'back', onClick: () => { Object.assign(V, fresh, { by: V.by }); render(); } }, `\u2190 All ${{ all: 'of it', cds: 'CDs', movies: 'movies and TV' }[V.tab] || col(V.tab).name.toLowerCase()} by ${App.groupName(V.tab, g).toLowerCase()}`),
+    up && h('button', { type: 'button', class: 'link back', 'data-k': 'back', onClick: () => { leaveGroup(); render(); } }, `\u2190 ${V.path.length > 1 ? names[names.length - 2] : `All ${whole}`}${back ? ` by ${App.groupName(V.tab, back).toLowerCase()}` : ''}`),
     h('div', { class: 'head main' }, h('h2', null, heading()),
       h('input', { class: 'fld q', type: 'search', 'aria-label': 'Search', placeholder: `Search ${V.tab === 'all' ? 'everything' : V.tab === 'cds' ? 'CDs' : V.tab === 'movies' ? 'movies and TV' : col(V.tab).name.toLowerCase()}`, 'data-k': 'q', value: V.q, onInput: e => { V.q = e.target.value; V.more = false; results(box); } }),
       btn('Add item', () => itemForm({ cat: one }), 'go'),
@@ -160,16 +187,16 @@ function catalogView() {
     h('div', { class: 'bar' }, seg('Owned or wanted', [['', tag('All', all.length.toLocaleString())], ['own', tag('Owned', count(true))], ['want', tag('Wanted', count(false))]], V.st, st => set({ st })),
       popper('filter', 'btn' + (active ? ' on' : ''), active ? `Filter: ${active} on` : 'Filter', {}, () => [
         V.tab === 'movies' && h('div', { class: 'stack' }, h('b', null, 'Kind'), seg('Kind', [['', 'All'], ['movie', 'Movies'], ['tv', 'TV shows'], ['box', 'Box sets']], V.kind, kind => set({ kind }))),
+        menus.length > 0 && h('div', { class: 'two-up menus' }, menus),
         h('div', { class: 'stack' }, h('b', null, 'Finished'), seg('Finished', [['', 'Either'], ['yes', c.done], ['no', App.notDone(c)]], V.done, done => set({ done }))),
         h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: V.gap, 'data-k': 'gap', onChange: e => set({ gap: e.target.checked }) }), h('span', null, 'Only items missing details'), h('span', { class: 'mute num', style: { marginLeft: 'auto', fontWeight: 400 } }, String(all.filter(i => gaps(i).length).length))),
-        showForms && h('div', { class: 'stack' }, h('b', null, sys), h('div', { class: 'chips two-up', role: 'group', 'aria-label': sys }, forms.map(f => h('button', { type: 'button', 'aria-pressed': String(V.format === f), 'data-k': 'f:' + f, onClick: () => set({ format: V.format === f ? '' : f }) }, App.icon(f, 26, V.tab), h('span', { class: 'grow' }, f), h('span', { class: 'mute num' }, String(all.filter(i => i.format === f).length)))))),
-        h('div', { class: 'row foot' }, active > 0 && h('button', { type: 'button', class: 'link', 'data-k': 'popclear', onClick: () => set({ kind: '', format: '', done: '', gap: false }) }, 'Clear'), h('span', { class: 'grow' }), btn('Done', () => setPop(''), 'go'))]),
-      V.g === null && h('label', { class: 'pick' }, 'Group by', select('Group by', [['', 'Nothing'], ...groups], g, k => { remember('groupBy', k); set({ by: null, more: false }); }, 'fld auto')),
-      split && !App.isTime(g) && h('label', { class: 'pick' }, 'Order', select('Order', [['', 'A to Z'], ['most', 'Most first']], S().groupSort || '', x => { S().groupSort = x; App.saveSettings(); renderMain(); }, 'fld auto')),
-      !split && tiled() && h('label', { class: 'pick' }, 'Sort by', select('Sort by', [['title', g === 'series' && V.g ? 'Series order' : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')),
+        h('div', { class: 'row foot' }, active > 0 && h('button', { type: 'button', class: 'link', 'data-k': 'popclear', onClick: () => set({ kind: '', f: {}, done: '', gap: false }) }, 'Clear'), h('span', { class: 'grow' }), btn('Done', () => setPop(''), 'go'))]),
+      h('label', { class: 'pick' }, 'Group by', select('Group by', [['', 'Nothing'], ...groupChoices()], g, regroup, 'fld auto')),
+      g && !App.isTime(g) && h('label', { class: 'pick' }, 'Order', select('Order', [['', 'A to Z'], ['most', 'Most first']], S().groupSort || '', x => { S().groupSort = x; App.saveSettings(); renderMain(); }, 'fld auto')),
+      !g && tiled() && h('label', { class: 'pick' }, 'Sort by', select('Sort by', [['title', inSeries() ? 'Series order' : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')),
       h('div', { class: 'view' }, seg('View', [['tiles', 'Tiles'], ['list', 'List']], tiled() ? 'tiles' : 'list', x => { remember('view', x); renderMain(); }))),
     h('div', { id: 'clear', class: 'row' }),
-    V.tab === 'anime' && g === 'director' && fillDirectors(),
+    V.tab === 'anime' && (g === 'director' || opened('director')) && fillDirectors(),
     box
   ];
   const clearIn = view.find(n => n && n.id === 'clear');
@@ -181,22 +208,26 @@ function results(box, th, clearBox) {
   if (th) headCells = bare => h('tr', null, th('c-title', bare ? '40%' : '34%', 'title', 'Title'), th('c-fmt', '19%', 'format', V.tab === 'games' ? 'System' : V.tab === 'all' ? 'System or format' : 'Format'), th('c-by', '21%', 'by', V.tab === 'all' ? 'Made by' : col(V.tab).made), th('c-year', '9%', 'year', 'Year'), !bare && th('c-cond', '10%', 'cond', 'Condition'), th('c-stat', '11%', 'st', ''));
   const rows = rowsNow(), shown = V.more ? rows : rows.slice(0, 200), clear = clearBox || $('clear');
   bare = !rows.some(r => r.item.condition);
-  const on = [['kind', { movie: 'Movies', tv: 'TV shows', box: 'Box sets' }[V.kind]], ['format', V.format], ['done', V.done && (V.done === 'yes' ? doneCol().done : App.notDone(doneCol()))], ['gap', V.gap && 'Missing details']].filter(x => x[1]);
-  if (clear) clear.replaceChildren(...on.map(([k, t]) => h('button', { type: 'button', class: 'onchip', 'aria-label': `Stop filtering by ${t}`, 'data-k': 'off:' + k, onClick: () => { V[k] = ''; renderMain(); } }, t, stroke('M6 6l12 12M18 6L6 18', 16))), ...(on.length || V.q.trim() ? [h('span', { class: 'mute', 'aria-live': 'polite' }, plural(rows.length, 'match', 'matches'))] : []));
-  const k = by(), split = k && V.g === null, tiles = tiled(), covers = tiles && !split;
+  const on = filtersOn();
+  if (clear) clear.replaceChildren(...on.map(([k, t]) => h('button', { type: 'button', class: 'onchip', 'aria-label': `Stop filtering by ${t}`, 'data-k': 'off:' + k, onClick: () => { if (k.startsWith('f:')) return filterBy(k.slice(2), null); V[k] = ''; renderMain(); } }, t, stroke('M6 6l12 12M18 6L6 18', 16))), ...(on.length || V.q.trim() ? [h('span', { class: 'mute', 'aria-live': 'polite' }, plural(rows.length, 'match', 'matches'))] : []));
+  const k = by(), split = !!k, tiles = tiled(), covers = tiles && !split;
   let left = V.more ? Infinity : 200;
   redraw(box, [
     rows.length > 0 && tiles && split && groupTiles(rows, k),
     rows.length > 0 && covers && shelfOf(shown),
     rows.length > 0 && !tiles && h('div', { class: 'scroll', 'data-scroll': 'rows' }, h('table', { class: 't' }, h('thead', null, headCells(bare)), split ? grouped(rows, k).map(p => { const some = p.rows.slice(0, Math.max(0, left)); left -= p.rows.length; return some.length > 0 && h('tbody', null, groupRow(p, k), some.map(rowEl)); }) : h('tbody', null, shown.map(rowEl)))),
     rows.length > shown.length && !(tiles && split) && h('div', null, btn(`Show all ${rows.length.toLocaleString()}`, () => { V.more = true; results(box); })),
-    !rows.length && h('div', { class: 'stack', style: { alignItems: 'flex-start' } }, h('p', { style: { fontSize: '17px' } }, V.gap ? 'Nothing here is missing details.' : 'Nothing matches those filters.'), h('div', { class: 'row' }, btn('Clear filters', () => { Object.assign(V, fresh, { by: V.by, g: V.g, sort: V.sort, dir: V.dir }); renderMain(); })), V.q.trim() && h('div', { class: 'row' }, V.tab !== 'all' && btn('Search every collection', () => { const q = V.q; Object.assign(V, fresh, { tab: 'all', q }); render(); }), btn(`Add \u201c${V.q.trim()}\u201d`, () => itemForm({ cat: V.tab === 'all' ? '' : V.tab, title: V.q.trim() })))),
+    !rows.length && h('div', { class: 'stack', style: { alignItems: 'flex-start' } }, h('p', { style: { fontSize: '17px' } }, V.gap ? 'Nothing here is missing details.' : 'Nothing matches those filters.'), h('div', { class: 'row' }, btn('Clear filters', () => { Object.assign(V, fresh, { by: V.by, path: V.path, sort: V.sort, dir: V.dir }); renderMain(); })), V.q.trim() && h('div', { class: 'row' }, V.tab !== 'all' && btn('Search every collection', () => { const q = V.q; Object.assign(V, fresh, { tab: 'all', q }); render(); }), btn(`Add \u201c${V.q.trim()}\u201d`, () => itemForm({ cat: V.tab === 'all' ? '' : V.tab, title: V.q.trim() })))),
   ]);
 }
 /* The rows on screen, split into their groups and still in the order the columns are sorted. */
-const grouped = (rows, k) => { const at = new Map(); rows.forEach(r => at.set(r.item, [...(at.get(r.item) || []), r])); return App.group([...at.keys()], k, App.isTime(k) ? '' : S().groupSort).map(g => ({ name: g.name || noName(V.tab), id: g.name, items: g.items, rows: g.items.flatMap(i => at.get(i)) })); };
+const grouped = (rows, k) => { const at = new Map(); rows.forEach(r => at.set(r.item, [...(at.get(r.item) || []), r])); return App.group([...at.keys()], k, App.isTime(k) ? '' : S().groupSort).map(g => ({ name: g.name || noName(V.tab, k), id: g.name, items: g.items, rows: g.items.flatMap(i => at.get(i)) })); };
 const tally = items => { const own = items.filter(i => i.owned).length, want = items.length - own; return [own && `${own.toLocaleString()} owned`, want && `${want.toLocaleString()} wanted`].filter(Boolean).join(', '); };
-const enter = (id, k) => { if (k === 'cat') return go(App.COLLECTIONS.find(c => c.name === id).id); Object.assign(V, { g: id, q: '', format: k === 'format' ? '' : V.format, more: false, sort: inside(k), dir: 1 }); render(); window.scrollTo(0, 0); };
+/* A collection opens as itself, and takes the filters along so it shows what its group counted. */
+const enter = (id, k) => {
+  if (k === 'cat') { const f = Object.assign({}, V.f); delete f.cat; Object.assign(V, fresh, { tab: App.COLLECTIONS.find(c => c.name === id).id, st: V.st, done: V.done, gap: V.gap, f }); } else enterGroup(k, id);
+  render(); window.scrollTo(0, 0);
+};
 const groupIcon = (id, k, size) => k === 'cat' ? App.icon((App.COLLECTIONS.find(c => c.name === id) || {}).id, size) : k === 'format' && id && App.icon(id, size, V.tab);
 const groupRow = (p, k) => h('tr', { class: 'grp', onClick: () => enter(p.id, k) }, h('th', { class: 'c-title', scope: 'rowgroup' }, h('span', { class: 'cell' }, groupIcon(p.id, k, 26), h('button', { type: 'button', 'data-k': 'g:' + p.id, onClick: e => { e.stopPropagation(); enter(p.id, k); } }, p.name), h('span', { class: 'mute' }, tally(p.items)))), ['fmt', 'by', 'year', !bare && 'cond', 'stat'].filter(Boolean).map(c => h('td', { class: 'c-' + c })));
 const groupTiles = (rows, k) => h('div', { class: 'groups' }, grouped(rows, k).map(({ name, id, items }) => {
@@ -204,7 +235,7 @@ const groupTiles = (rows, k) => h('div', { class: 'groups' }, grouped(rows, k).m
   return h('button', { type: 'button', 'data-k': 'g:' + id, onClick: () => enter(id, k) }, h('span', { class: 'fan n' + pics.length }, pics.map(i => cover(i)).reverse()), h('span', { class: 'gname' }, groupIcon(id, k, 28), h('b', null, name)), h('span', { class: 'mute' }, tally(items)));
 }));
 /* Covers, like a shelf of one artist's albums. */
-const shelfOf = rows => h('div', { class: 'shelf' }, rows.map(r => { const i = r.item, u = (r.film || V.gap) && under(r); return h('button', { type: 'button', class: i.owned ? '' : 'w', 'data-k': 'c:' + i.id + ':' + r.n, onClick: () => itemView(i.id, r.n) }, h('span', { class: 'stand' }, cover(i, r.film && r.film.title)), h('span', { class: 'cap' }, h('b', null, r.title), u && h('span', { class: 'mute' }, u.text), h('span', { class: 'mute' }, [r.year, by() !== 'format' && i.format].filter(Boolean).join(', ')), !i.owned && h('span', { class: 'stat w' }, 'Wanted'))); }));
+const shelfOf = rows => h('div', { class: 'shelf' }, rows.map(r => { const i = r.item, u = (r.film || V.gap) && under(r); return h('button', { type: 'button', class: i.owned ? '' : 'w', 'data-k': 'c:' + i.id + ':' + r.n, onClick: () => itemView(i.id, r.n) }, h('span', { class: 'stand' }, cover(i, r.film && r.film.title)), h('span', { class: 'cap' }, h('b', null, r.title), u && h('span', { class: 'mute' }, u.text), h('span', { class: 'mute' }, [r.year, !opened('format') && i.format].filter(Boolean).join(', ')), !i.owned && h('span', { class: 'stat w' }, 'Wanted'))); }));
 
 /* Anime added before the app kept directors can catch up in one go. */
 const aniId = i => +((i.src && i.src.url.match(/anilist\.co\/anime\/(\d+)/)) || [])[1] || 0;
@@ -237,7 +268,7 @@ function setOwned(i, owned) {
   toast(owned ? `${i.title} is in your collection now.${had ? ` ${had.film ? `You also own it in ${had.item.title}.` : `You also own it${had.item.format ? ` as ${had.item.format}` : ''}.`}` : ''}` : `${i.title} is on your wish list now.`, true);
 }
 const nothing = () => toast('There is nothing showing to export.');
-function printNow() { const rows = rowsNow(), k = V.g === null && by(); if (!rows.length) return nothing(); const w = filterWords(); App.printRows(rows, V.st === 'want' && !V.q ? `${heading()} wish list` : heading(), [...w, plural(rows.length, 'item'), new Date().toLocaleDateString(undefined, { dateStyle: 'long' })].join(', '), k && k !== 'cat' && grouped(rows, k)); }
+function printNow() { const rows = rowsNow(), k = by(); if (!rows.length) return nothing(); const w = filterWords(); App.printRows(rows, V.st === 'want' && !V.q ? `${heading()} wish list` : heading(), [...w, plural(rows.length, 'item'), new Date().toLocaleDateString(undefined, { dateStyle: 'long' })].join(', '), k && k !== 'cat' && grouped(rows, k)); }
 function excelNow() { const rows = rowsNow(); if (!rows.length) return nothing(); App.excelRows(rows, [heading(), ...filterWords()].join(' ')); toast('Excel file downloaded. Your notes are not in it.'); }
 
 /* ---------- Dialogs ---------- */
@@ -539,7 +570,8 @@ const foundText = m => `${m.film ? `In ${m.item.title}` : `${m.item.format || co
 /* ---------- Pick something for me ---------- */
 function picker() {
   const listOf = s => App.data.lists.find(l => 'list:' + l.id === s);
-  const k = { from: V.tab === 'movies' && V.kind === 'tv' ? 'tv' : V.tab, genre: by() === 'genre' && V.g || '', format: V.format, left: false, at: '' };
+  const chosen = k => V.f[k] || (V.path.find(p => p.k === k) || {}).name || '';
+  const k = { from: V.tab === 'movies' && V.kind === 'tv' ? 'tv' : V.tab, genre: chosen('genre'), format: chosen('format'), left: false, at: '' };
   const base = () => (listOf(k.from) ? listOf(k.from).entries.filter(e => !e.done).map(e => App.item(e.item)).filter(Boolean) : App.data.items.filter(i => k.from === 'all' || (k.from === 'tv' ? i.kind === 'tv' : i.cat === k.from && i.kind !== 'tv'))).filter(i => i.owned).flatMap(i => i.films && i.films.length ? i.films.map((x, n) => ({ item: i, film: x, n, id: i.id + n, title: x.title, done: x.done })) : [{ item: i, n: -1, id: i.id, title: i.title, done: isDone(i) }]);
   const pool = () => base().filter(x => (!k.genre || x.item.genre === k.genre) && (!k.format || x.item.format === k.format) && (!k.left || !x.done));
   const roll = o => { Object.assign(k, o); const p = pool(), q = p.length > 1 ? p.filter(x => x.id !== k.at) : p; k.at = q.length ? q[Math.floor(Math.random() * q.length)].id : ''; v.draw(); };
@@ -580,7 +612,7 @@ function statsView() {
   const mine = { st: 'own' }, show = (t, o) => { Object.assign(V, fresh, { tab: t, by: '', st: 'own' }, o); render(); window.scrollTo(0, 0); };
   const block = (cls, title, note, ...kids) => h('section', { class: 'chart ' + cls }, h('h3', null, title), note && h('p', { class: 'mute' }, note), kids);
   const nItems = (n, t) => plural(n, t === 'all' || !t ? 'item' : col(t).one);
-  const pie = t => App.group(App.data.items.filter(i => i.owned && i.cat === t && i.format), 'format', 'most').map(g => ({ name: g.name, n: g.items.length, icon: App.icon(g.name, 24, t), go: () => t === 'games' ? openGroup(t, 'format', g.name, mine) : show(t, { format: g.name }) }));
+  const pie = t => App.group(App.data.items.filter(i => i.owned && i.cat === t && i.format), 'format', 'most').map(g => ({ name: g.name, n: g.items.length, icon: App.icon(g.name, 24, t), go: () => t === 'games' ? openGroup(t, 'format', g.name, mine) : show(t, { f: { format: g.name } }) }));
   const decs = App.group(own.filter(i => i.year), 'decade'), span = decs.length ? Array.from({ length: (parseInt(decs[decs.length - 1].name) - parseInt(decs[0].name)) / 10 + 1 }, (_, n) => `${parseInt(decs[0].name) + n * 10}s`) : [];
   const dec = columns(span.map(name => { const g = decs.find(d => d.name === name); return { name, n: g ? g.items.length : 0, go: () => openGroup(tab, 'decade', name, mine) }; }), x => `${x.name}: ${nItems(x.n, tab)}`);
   const now = new Date(), months = Array.from({ length: 12 }, (_, n) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + n, 1), k = `${d.getFullYear()}-${d.getMonth()}`; return { name: d.toLocaleDateString(undefined, { month: 'short' }), long: d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), n: own.filter(i => { const a = new Date(i.added); return `${a.getFullYear()}-${a.getMonth()}` === k; }).length }; });

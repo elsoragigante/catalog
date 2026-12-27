@@ -15,11 +15,11 @@ Your collections and wish lists, in a web page that runs from this folder.
 
 **Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. Games RAWG does not have are found in the box art lists that come with the app, with only a title, system and cover. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
 
-**Series:** Games in a series stay together and in order when sorted by title, and Group by Series shows one series across all your systems. The Catalog works this out from the title. To correct one, press Edit and change Series or Place in the series.
+**Series:** Group by Series, or a series chosen in Filter, puts games in series order, across all your systems. Anywhere else, titles go from A to Z. The Catalog works this out from the title. To correct one, press Edit and change Series or Place in the series.
 
-**Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Statistics is at the bottom of the side bar.
+**Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Inside an open group you can group again, such as SNES and then by genre. Statistics is at the bottom of the side bar.
 
-**Filters and the … menu:** Filter holds finished or not, system or format, movies or TV, and items missing details. What is on shows under the bar, with an × to remove it. The … menu has Pick something for me, Print and Export to Excel.
+**Filters and the … menu:** Filter has a menu for everything in Group by, such as system, series and genre, along with finished or not, movies or TV, and items missing details. The number beside each choice is how many items it would show with your other filters on. What is on shows under the bar, with an × to remove it. The … menu has Pick something for me, Print and Export to Excel.
 
 **Tidying up:** Settings counts the items that are missing a year, maker or genre, and Show them lists them. Delete asks first. If you choose Never ask again, Settings can turn the question back on.
 
@@ -37,7 +37,7 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 - `js/editions.js`: DVD and Blu-ray sets it knows by heart. Add a line to teach it another
 - `js/series.js`: the game series it knows by heart, and the order in them. Add a line to teach it another
 - `js/art.js` and `js/boxart/`: the picture choices, and the names of the free game covers
-- `js/groups.js`: what each collection can be grouped by
+- `js/groups.js`: what each collection can be grouped and filtered by
 - `js/xlsx.js`: writes Excel files
 - `js/out.js`: backups, exports and the printed page
 - `js/app.js`: the screens
