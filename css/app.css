@@ -279,7 +279,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .pop.filter{width:min(430px,calc(100vw - 32px));max-height:min(620px,72vh);overflow:auto}
 .pop.more{left:auto;right:0;width:250px;padding:6px;gap:0}
 .act{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border:0;border-radius:6px;background:none;text-align:left}.act:hover{background:var(--hov)}
-.two-up{display:grid;grid-template-columns:1fr 1fr}.two-up button{min-width:0;text-align:left}
+.two-up{display:grid;grid-template-columns:1fr 1fr}.menus{gap:14px 12px}.menus .fld{height:43px}
 .pop .foot{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:12px 18px;border-top:1px solid var(--line);background:var(--paper)}
 .wide{grid-column:1/-1}.link.risky{min-height:44px;color:var(--want)}
 .det .guides{gap:4px 10px}

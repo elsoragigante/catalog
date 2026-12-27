@@ -140,8 +140,8 @@ App.sagaOf = it => {
 };
 
 /* ---------- Title order ----------
-   A series stays together under its own name, in its own order. Everything else goes by title. */
+   Plain A to Z. With `series`, a series stays together under its own name, in its own order, and everything else goes by title. */
 const cmp = new Intl.Collator(undefined, { numeric: true }).compare;
-App.titleOrder = (it, film) => { const s = film ? { name: '' } : App.sagaOf(it), t = App.sortKey(film ? film.title : it.title); return s.name ? { k: App.sortKey(s.name), place: s.place, year: it.year || 9999, t } : { k: t, place: 0, year: 0, t }; };
+App.titleOrder = (it, film, series) => { const s = film || !series ? { name: '' } : App.sagaOf(it), t = App.sortKey(film ? film.title : it.title); return { k: s.name ? App.sortKey(s.name) : t, place: s.name ? s.place : 0, year: (film || it).year || 9999, t }; };
 App.byTitleOrder = (a, b) => cmp(a.k, b.k) || a.place - b.place || a.year - b.year || cmp(a.t, b.t);
 })();
