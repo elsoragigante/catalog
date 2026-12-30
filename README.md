@@ -2,6 +2,25 @@
 
 Your collections and wish lists, in a web page that runs from this folder.
 
+![The Games collection as a shelf of box art, with the other collections and lists down the side](screenshots/games.jpg)
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/systems.jpg"><img src="screenshots/systems.jpg" alt="Games in groups, one tile for each system, with a fan of covers on each"></a><br><b>Group by</b> system, series, genre, decade and more</td>
+<td width="50%" valign="top"><a href="screenshots/movies.jpg"><img src="screenshots/movies.jpg" alt="Movie posters on a dark background"></a><br>Movies and TV, in <b>Midnight</b>, one of six color themes</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/manga.jpg"><img src="screenshots/manga.jpg" alt="Details of the manga Vagabond, with a numbered button for each of its 37 volumes"></a><br><b>Details</b>, with a button for each volume you own or still need</td>
+<td width="50%" valign="top"><a href="screenshots/list.jpg"><img src="screenshots/list.jpg" alt="A list called JRPGs to beat, with check boxes and notes"></a><br><b>Lists</b> for anything, with check-offs and notes</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/pick.jpg"><img src="screenshots/pick.jpg" alt="A window that has picked Jurassic Park from the movies owned"></a><br><b>Pick something for me</b>, when you can’t decide</td>
+<td width="50%" valign="top"><a href="screenshots/stats.jpg"><img src="screenshots/stats.jpg" alt="Totals, a ring chart of games by system, and bars for each collection"></a><br><b>Statistics</b> for everything, or for one collection</td>
+</tr>
+</table>
+
+The pictures show a made-up collection. Click one to see it larger. Covers and posters belong to their owners.
+
 **To open it:** double-click `index.html`. Keep the whole folder together, and keep it in one place.
 
 **Where your data is:** in the browser you open it with, on this computer. Another browser starts empty until you restore a backup there. Clearing that browser's website data erases it, so use **Back up** (or Cmd+S) and keep the file somewhere safe. The backup has your items, lists and pictures. It does not have your keys.
@@ -41,6 +60,7 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 - `js/xlsx.js`: writes Excel files
 - `js/out.js`: backups, exports and the printed page
 - `js/app.js`: the screens
+- `screenshots/`: the pictures in this README. The app does not use them
 
 The data is saved under `theCatalog.data` with a version number, currently 4. Data and backups from versions 1 to 3 open as they are. It has an empty `collections` list, ready for collections you add yourself later. Newer data is refused by an older copy of the app.
 
