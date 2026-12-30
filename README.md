@@ -23,14 +23,16 @@ The pictures show a made-up collection. Click one to see it larger. Covers and p
 
 **To open it:** double-click `index.html`. Keep the whole folder together, and keep it in one place.
 
-**Where your data is:** in the browser you open it with, on this computer. Another browser starts empty until you restore a backup there. Clearing that browser's website data erases it, so use **Back up** (or Cmd+S) and keep the file somewhere safe. The backup has your items, lists and pictures. It does not have your keys.
+**Where your data is:** in the browser you open it with, on this computer. Another browser starts empty until you restore a backup there. Clearing that browser's website data erases it, so use **Back up** (or Cmd+S) and keep the file somewhere safe. The backup has your items, notes and lists. It does not have your images or your keys.
+
+**Your images:** Settings has **Download images**. It gives you a `Catalog images` folder (unzip it if your browser has not), with a folder inside for each collection and files named by title. Download it again after adding covers, and put it in place of the old one. After restoring a backup in a new browser, press **Choose your images folder** to bring the covers back. Leave the `catalog-images.json` file in there, because it says which item each image belongs to. Backups made before this still have their images inside, and still restore them.
 
 **To update to a newer copy without losing anything:**
 
-1. In the Catalog, press **Back up** and keep that file.
+1. In the Catalog, press **Back up** and keep that file. In Settings, press **Download images** and keep that too.
 2. Close the Catalog. Put the new `Catalog` folder where the old one was, with the same name, and choose Replace.
 3. Open `index.html` as before, in the same browser. Your items are still there.
-4. If anything is missing, go to Settings, Restore a backup, and choose the file from step 1. Your keys are not in it, so paste those again.
+4. If anything is missing, go to Settings, Restore a backup, and choose the file from step 1, then your images folder. Your keys are not in it, so paste those again.
 
 **Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. Games RAWG does not have are found in the box art lists that come with the app, with only a title, system and cover. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
 
@@ -60,8 +62,8 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 - `js/art.js` and `js/boxart/`: the picture choices, and the names of the free game covers
 - `js/toku.js`: the tokusatsu franchises and TV shows it knows by heart. Add a line to teach it another
 - `js/groups.js`: what each collection can be grouped and filtered by
-- `js/xlsx.js`: writes Excel files
-- `js/out.js`: backups, exports and the printed page
+- `js/xlsx.js`: writes Excel files and zip files
+- `js/out.js`: backups, the images folder, exports and the printed page
 - `js/app.js`: the screens
 - `screenshots/`: the pictures in this README. The app does not use them
 
