@@ -35,14 +35,14 @@ const yes = v => v ? 'Yes' : 'No';
 const kinds = { '': 'Movie', tv: 'TV show', box: 'Box set' };
 /* rows: [{item, film?}]. A box set is followed by its movies unless the row is already one of them. */
 const sheet = (cat, rows) => {
-  const c = App.col(cat), movies = cat === 'movies', parts = movies ? 'Seasons' : c.parts && c.parts[0].toUpperCase() + c.parts.slice(1);
+  const c = App.col(cat), movies = cat === 'movies', kinded = App.hasKinds(cat), parts = cat === 'toku' ? 'Volumes' : movies ? 'Seasons' : c.parts && c.parts[0].toUpperCase() + c.parts.slice(1);
   const has = k => rows.some(r => r.item[k]), series = parts && rows.some(r => r.item.series);
   const cols = [['Title', r => r.film ? r.film.title : r.item.title]];
-  if (movies) cols.push(['Type', r => r.film ? 'Movie in a box set' : kinds[r.item.kind]], ['Box set', r => r.film ? r.item.title : '']);
+  if (kinded) cols.push(['Type', r => r.film ? 'Movie in a box set' : kinds[r.item.kind]], ['Box set', r => r.film ? r.item.title : '']);
   cols.push([cat === 'games' ? 'System' : 'Format', r => r.item.format], [movies ? 'Director or creator' : c.made, r => r.film ? '' : r.item.by], ['Year', r => r.film ? r.film.year : r.item.year]);
   if (has('director')) cols.push(['Director', r => r.item.director]);
   if (has('publisher')) cols.push(['Publisher', r => r.film ? '' : r.item.publisher]);
-  if (cat === 'games' && rows.some(r => App.sagaOf(r.item).name)) cols.push(['Series', r => App.sagaOf(r.item).name]);
+  if (App.hasSaga(cat) && rows.some(r => App.sagaOf(r.item).name)) cols.push([App.sagaWord(cat), r => App.sagaOf(r.item).name]);
   cols.push(['Genre', r => r.item.genre]);
   if (series) cols.push([`${parts} owned`, r => !r.film && r.item.series ? App.ranges(r.item.series.have) : ''], [`${parts} missing`, r => !r.film && r.item.series ? App.ranges(App.missing(r.item.series)) : '']);
   if (cat === 'guides') cols.push(['Game', r => (App.gameOf(r.item) || {}).title || '']);

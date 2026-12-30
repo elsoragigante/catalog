@@ -82,7 +82,7 @@ App.pictureOptions = async (it, title, sig) => {
   if (it.cat === 'manga') jobs.push(S.openlibrary.pictures(title, sig, it), look('anilist', 'manga'));
   if (it.cat === 'books' || it.cat === 'guides') jobs.push(S.openlibrary.pictures(title, sig, it));
   if (it.cat === 'cds') jobs.push(S.musicbrainz.pictures(title, sig, it));
-  if ((it.cat === 'movies' || it.cat === 'anime') && App.keys.tmdb.trim()) jobs.push(S.tmdb.pictures(title, sig, it));
+  if ((App.hasKinds(it.cat) || it.cat === 'anime') && App.keys.tmdb.trim()) jobs.push(S.tmdb.pictures(title, sig, it));
   const done = await Promise.allSettled(jobs), seen = new Set(); if (sig.aborted) return [];
   const out = done.flatMap(d => d.status === 'fulfilled' ? d.value : []).filter(x => x.url && !seen.has(x.url) && seen.add(x.url)).slice(0, 60);
   out.failed = done.some(d => d.status === 'rejected');

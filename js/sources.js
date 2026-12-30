@@ -70,7 +70,7 @@ const tmdb = {
     const d = await tm('/search/multi', { query: text, include_adult: 'false' }, sig);
     const out = (d.results || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv').slice(0, 12).map(r => {
       const tv = r.media_type === 'tv';
-      return { id: r.id, kind: tv ? 'tv' : '', title: tv ? r.name : r.title, year: yr(tv ? r.first_air_date : r.release_date), sub: tv ? 'TV show' : 'Movie', picUrl: poster(r.poster_path), src: { name: 'TMDB', url: `https://www.themoviedb.org/${r.media_type}/${Number(r.id)}` } };
+      return { id: r.id, kind: tv ? 'tv' : '', lang: r.original_language, animated: (r.genre_ids || []).includes(16), title: tv ? r.name : r.title, year: yr(tv ? r.first_air_date : r.release_date), sub: tv ? 'TV show' : 'Movie', picUrl: poster(r.poster_path), src: { name: 'TMDB', url: `https://www.themoviedb.org/${r.media_type}/${Number(r.id)}` } };
     });
     try {
       const c = await tm('/search/collection', { query: text }, sig);
@@ -93,6 +93,28 @@ const tmdb = {
     }
     const d = await tm(`/${kind}/${Number(id)}`, Object.assign({ append_to_response: 'images' }, lang), sig);
     return [...(d.seasons || []).filter(x => x.poster_path).map(x => ({ url: poster(x.poster_path), label: x.name })), ...((d.images || {}).posters || []).slice(0, 24).map(x => ({ url: poster(x.file_path), label: 'Poster' })), ...out];
+  }
+};
+
+/* ---------- Tokusatsu: TMDB, and the shows in js/toku.js ----------
+   TMDB covers these well but calls them Action & Adventure and lists every company, so the franchise fills in what it can.
+   Without a key the shows known by heart still turn up, only without covers. */
+const toku = {
+  get name() { return App.keys.tmdb.trim() ? 'TMDB' : 'the built-in list of shows'; },
+  get also() { return App.keys.tmdb.trim() ? 'TMDB or the built-in list of shows' : 'the built-in list of shows. A free TMDB key, in Settings, adds movies and covers'; },
+  site: tmdb.site,
+  async search(text, sig) {
+    const mine = App.tokuShows(text).slice(0, 20); if (!App.keys.tmdb.trim()) return mine;
+    let found; try { found = await tmdb.search(text, sig); } catch (e) { if (e.name === 'AbortError' || e.key || !mine.length) throw e; return mine; }
+    const seen = new Set(), rank = r => r.kind === 'box' ? 2 : r.animated ? 3 : App.tokuOf(r.title) || r.lang === 'ja' ? 0 : 1;
+    const out = found.map(r => { const f = App.tokuOf(r.title), s = r.kind === 'tv' && !r.animated && App.tokuShow(r.title, r.year); if (s) seen.add(s); const of = s ? s.of : r.animated || r.kind === 'box' ? null : f; return Object.assign({}, r, { sub: r.animated ? r.sub + ', animated' : r.sub, show: s || null, by: of && of.studio || '', genre: of && of.genre || '' }); });
+    const at = n => out.filter(r => rank(r) === n);
+    return [...at(0), ...mine.filter(r => !seen.has(r.show)).slice(0, 8), ...at(1), ...at(2), ...at(3)];
+  },
+  async more(r, sig) {
+    if (!r.src || r.kind === 'box') return r.src ? tmdb.more(r, sig) : {};
+    const tv = r.kind === 'tv', d = await tm(`/${tv ? 'tv' : 'movie'}/${Number(r.id)}`, tv ? {} : { append_to_response: 'credits' }, sig);
+    return { by: App.tokuStudio((d.production_companies || []).map(c => c.name)), director: tv ? '' : names(((d.credits || {}).crew || []).filter(c => c.job === 'Director')), genre: gen(d.genres) };
   }
 };
 
@@ -198,7 +220,7 @@ const musicbrainz = {
     return [{ url: `https://coverartarchive.org/release-group/${id}/front-250`, label: 'Main cover' }, ...(d.releases || []).filter(r => (r['cover-art-archive'] || {}).front).slice(0, 30).map(r => ({ url: `https://coverartarchive.org/release/${r.id}/front-250`, label: [r.country, yr(r.date)].filter(Boolean).join(', ') })), ...out];
   }
 };
-App.SOURCES = { games, rawg, tmdb, anilist, manga, openlibrary, musicbrainz };
+App.SOURCES = { games, rawg, tmdb, toku, anilist, manga, openlibrary, musicbrainz };
 /* The source for a collection, or why there is none right now. */
 App.sourceFor = cat => {
   const s = App.SOURCES[App.col(cat).source];

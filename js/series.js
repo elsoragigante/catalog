@@ -135,7 +135,9 @@ const placeIn = (it, name) => {
    A place of App.UNNUMBERED means after the numbered ones, by release year. */
 App.UNNUMBERED = LAST;
 App.sagaOf = it => {
-  const name = it.cat !== 'games' || it.saga === '-' ? '' : it.saga || guess(it.title);
+  const name = !App.hasSaga(it.cat) || it.saga === '-' ? '' : it.saga || (it.cat === 'toku' ? (App.tokuOf(it.title) || {}).name || '' : guess(it.title));
+  /* A franchise goes by release year. */
+  if (it.cat === 'toku') return { name, place: LAST };
   return { name, place: !name ? LAST : typeof it.place === 'number' ? it.place : placeIn(it, name) };
 };
 

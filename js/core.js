@@ -12,9 +12,12 @@ App.COLLECTIONS = [
     genres: ['Action', 'Adventure', 'Fighting', 'Platformer', 'Puzzle', 'Racing', 'RPG', 'Shooter', 'Sports', 'Strategy'] },
   { id: 'guides', name: 'Game Guides', one: 'game guide', made: 'Author', done: 'Read', left: 'Only guides I have not read', ratio: '3 / 4', source: 'openlibrary',
     formats: ['Paperback', 'Hardcover', 'Magazine'], genres: ['Strategy guide', 'Player\u2019s guide', 'Hint book', 'Art book'] },
-  { id: 'movies', name: 'Movies and TV', one: 'movie', made: 'Director', done: 'Watched', left: 'Only movies I have not watched', ratio: '5 / 7', source: 'tmdb',
+  { id: 'movies', name: 'Movies and TV', one: 'movie', made: 'Director', done: 'Watched', left: 'Only movies I have not watched', ratio: '5 / 7', source: 'tmdb', kinds: true,
     formats: ['DVD', 'Blu-ray', '4K Blu-ray', 'VHS', 'LaserDisc'],
     genres: ['Action', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Fantasy', 'Horror', 'Martial arts', 'Mystery', 'Romance', 'Science fiction', 'Thriller', 'War', 'Western'] },
+  { id: 'toku', name: 'Tokusatsu', one: 'tokusatsu disc', made: 'Studio', done: 'Watched', left: 'Only tokusatsu I have not watched', ratio: '5 / 7', source: 'toku', kinds: true, saga: 'Franchise',
+    formats: ['DVD', 'Blu-ray', '4K Blu-ray', 'VHS', 'LaserDisc'],
+    genres: ['Superhero', 'Giant hero', 'Kaiju', 'Action', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Martial arts', 'Science fiction'] },
   { id: 'anime', name: 'Anime', one: 'anime', made: 'Studio', done: 'Watched', left: 'Only anime I have not watched', ratio: '5 / 7', source: 'anilist', parts: 'volumes',
     formats: ['DVD', 'Blu-ray', '4K Blu-ray', 'VHS', 'LaserDisc'],
     genres: ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mecha', 'Mystery', 'Romance', 'Science fiction', 'Slice of life', 'Sports'] },
@@ -32,12 +35,18 @@ App.COLLECTIONS = [
 ];
 App.col = id => App.COLLECTIONS.find(c => c.id === id) || { id, name: 'Other', one: 'item', made: 'Made by', done: 'Finished', left: 'Only things I have not finished', ratio: '3 / 4', source: '', formats: ['Other'], genres: [] };
 App.notDone = c => 'Not ' + c.done.toLowerCase();
-App.madeBy = it => it.kind === 'tv' ? 'Created by' : it.kind === 'box' ? 'Studio' : App.col(it.cat).made;
+/* Movies, TV shows and box sets of movies, all in one collection. Movies and TV is one of these, Tokusatsu is another. */
+App.hasKinds = cat => !!App.col(cat).kinds;
+App.hasDirector = cat => cat === 'anime' || cat === 'toku';
+/* Games go in a series, tokusatsu in a franchise. */
+App.hasSaga = cat => cat === 'games' || cat === 'toku';
+App.sagaWord = cat => App.col(cat).saga || 'Series';
+App.madeBy = it => it.cat === 'toku' ? 'Studio' : it.kind === 'tv' ? 'Created by' : it.kind === 'box' ? 'Studio' : App.col(it.cat).made;
 /* Discs come out as seasons, volumes, sets and so on, so an item can say which. */
 App.PARTS = ['volumes', 'seasons', 'sets', 'box sets', 'discs', 'parts'];
-App.partsWord = it => it.partsName ? it.partsName : it.cat === 'magazines' ? 'issues' : it.kind === 'tv' ? 'seasons' : 'volumes';
+App.partsWord = it => it.partsName ? it.partsName : it.cat === 'magazines' ? 'issues' : it.kind === 'tv' && it.cat !== 'toku' ? 'seasons' : 'volumes';
 /* Things that come in numbered parts: manga volumes, magazine issues, TV seasons. */
-App.hasParts = it => !!App.col(it.cat).parts || it.cat === 'movies' && it.kind === 'tv';
+App.hasParts = it => !!App.col(it.cat).parts || App.hasKinds(it.cat) && it.kind === 'tv';
 App.CONDITIONS = ['New', 'Like new', 'Very good', 'Good', 'Fair', 'Complete', 'With case', 'Disc or cart only'];
 
 /* ---------- Text ---------- */
@@ -76,22 +85,22 @@ App.today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); r
 App.webUrl = u => { try { return new URL(u).protocol === 'https:' ? String(u) : ''; } catch (e) { return ''; } };
 
 /* ---------- Shape of the data ---------- */
-/* 2 added game guides, the game a guide goes with, and names for the parts of a series. 3 added anime directors. 4 added the series a game is in (`saga`, because `series` is the numbered parts) and its place there. Older data loads as it is. */
-App.VERSION = 4;
+/* 2 added game guides, the game a guide goes with, and names for the parts of a series. 3 added anime directors. 4 added the series a game is in (`saga`, because `series` is the numbered parts) and its place there. 5 added tokusatsu, which has kinds, box sets and a franchise (kept in `saga`). Older data loads as it is. */
+App.VERSION = 5;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n || 500) : typeof v === 'number' ? String(v) : '';
 const int = (v, a, b) => { const n = Math.floor(Number(v)); return v !== '' && v != null && n >= a && n <= b ? n : ''; };
 const cleanItem = App.cleanItem = r => {
   if (!r || typeof r !== 'object' || !str(r.title).trim()) return null;
   const cat = str(r.cat, 60) || 'games', total = r.series ? int(r.series.total, 1, 999) : '';
   const films = Array.isArray(r.films) ? r.films.filter(f => f && str(f.title).trim()).slice(0, 500).map(f => ({ title: str(f.title).trim(), year: int(f.year, 1000, 2999), done: !!f.done })) : null;
-  const kind = cat !== 'movies' ? '' : r.kind === 'box' ? 'box' : r.kind === 'tv' ? 'tv' : '';
+  const kind = !App.hasKinds(cat) ? '' : r.kind === 'box' ? 'box' : r.kind === 'tv' ? 'tv' : '';
   return {
     id: str(r.id, 60) || App.uid(), cat, kind, title: str(r.title).trim(), format: str(r.format, 80).trim(), year: int(r.year, 1000, 2999),
-    by: str(r.by).trim(), director: cat === 'anime' ? str(r.director).trim() : '', publisher: str(r.publisher).trim(), genre: str(r.genre, 80).trim(), condition: str(r.condition, 80),
+    by: str(r.by).trim(), director: App.hasDirector(cat) ? str(r.director).trim() : '', publisher: str(r.publisher).trim(), genre: str(r.genre, 80).trim(), condition: str(r.condition, 80),
     owned: r.owned !== false, done: !!r.done, notes: str(r.notes, 20000), max: Number(r.max) > 0 ? Math.min(Number(r.max), 1e7) : '',
     series: total ? { total, have: Array.isArray(r.series.have) ? [...new Set(r.series.have.filter(n => Number.isInteger(n) && n >= 1 && n <= total))].sort((a, b) => a - b) : [] } : null,
     partsName: total && App.PARTS.includes(r.partsName) ? r.partsName : '', edition: total ? str(r.edition, 60) : '', game: cat === 'guides' ? str(r.game, 60) : '',
-    saga: cat === 'games' ? str(r.saga, 80).trim() : '', place: cat === 'games' && r.place !== '' && r.place != null && Number(r.place) >= 0 && Number(r.place) <= 999 ? Number(r.place) : '',
+    saga: App.hasSaga(cat) ? str(r.saga, 80).trim() : '', place: cat === 'games' && r.place !== '' && r.place != null && Number(r.place) >= 0 && Number(r.place) <= 999 ? Number(r.place) : '',
     films: kind === 'box' ? films || [] : null, pic: str(r.pic, 60), picUrl: App.webUrl(r.picUrl),
     src: r.src && App.webUrl(r.src.url) ? { name: str(r.src.name, 60), url: App.webUrl(r.src.url) } : null,
     added: str(r.added, 40) || new Date().toISOString()
@@ -208,6 +217,8 @@ App.tick = (list, entryId) => {
 
 /* ---------- Do I already have this? ---------- */
 const alike = (a, b) => { const x = low(a), y = low(b); if (!x || !y) return true; const w = new Set(x.split(' ').filter(t => t.length > 2)); return x === y || y.split(' ').some(t => w.has(t)); };
+/* A tokusatsu movie may be filed under Movies and TV, so those two count as one place to look. */
+const kin = (a, b) => a === b || App.hasKinds(a) && App.hasKinds(b);
 const near = (a, b) => !a || !b || Math.abs(a - b) <= 1;
 /* probe: {title, cat, by, year, format, id}. Returns what is already in the catalog, closest first. */
 App.matches = probe => {
@@ -216,12 +227,12 @@ App.matches = probe => {
   for (const it of App.data.items) {
     if (it.id === probe.id) continue;
     if (key(it.title) === k) {
-      const same = it.cat === probe.cat;
+      const same = kin(it.cat, probe.cat);
       if (!same && [it.cat, probe.cat].sort().join() === 'games,guides') continue;
-      const other = same && ((it.cat === 'cds' || it.cat === 'books' || it.cat === 'guides') && !alike(it.by, probe.by) || it.cat === 'movies' && !near(it.year, probe.year));
+      const other = same && ((it.cat === 'cds' || it.cat === 'books' || it.cat === 'guides') && !alike(it.by, probe.by) || App.hasKinds(it.cat) && !near(it.year, probe.year));
       if (!other) out.push({ item: it, same, rank: (same ? 0 : 4) + (it.owned ? 0 : 1) + (probe.format && it.format !== probe.format ? .5 : 0) });
     }
-    if (it.films) for (const f of it.films) if (key(f.title) === k && (probe.cat !== 'movies' || near(f.year, probe.year))) out.push({ item: it, film: f, same: probe.cat === 'movies', rank: (probe.cat === 'movies' ? 0 : 4) + (it.owned ? .2 : 1.2) });
+    if (it.films) for (const f of it.films) if (key(f.title) === k && (!App.hasKinds(probe.cat) || near(f.year, probe.year))) out.push({ item: it, film: f, same: App.hasKinds(probe.cat), rank: (App.hasKinds(probe.cat) ? 0 : 4) + (it.owned ? .2 : 1.2) });
   }
   return out.sort((a, b) => a.rank - b.rank);
 };

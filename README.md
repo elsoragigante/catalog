@@ -34,6 +34,8 @@ The pictures show a made-up collection. Click one to see it larger. Covers and p
 
 **Looking things up:** CDs, books, game guides, anime and manga need no key. For games, get a free key from RAWG. Games RAWG does not have are found in the box art lists that come with the app, with only a title, system and cover. For movies and TV, get one from TMDB. Paste them in Settings, where there are links to both. Offline mode, also in Settings, turns all of this off.
 
+**Tokusatsu:** Kamen Rider, Super Sentai, Ultraman, Godzilla and the rest have their own collection, with movies, TV shows and box sets. It uses the TMDB key too. The main TV shows are also built in, so those are found without a key, only without covers. The franchise and studio are worked out from the title, and Edit can correct them. To bring over discs you already added to Movies and TV, open Tokusatsu, then the … menu, then Move from Movies and TV.
+
 **Series:** Group by Series, or a series chosen in Filter, puts games in series order, across all your systems. Anywhere else, titles go from A to Z. The Catalog works this out from the title. To correct one, press Edit and change Series or Place in the series.
 
 **Grouping and views:** Group by puts a collection under its artists, directors, authors, systems and so on. Tiles shows covers, List shows the table. Each collection remembers both choices. Inside an open group you can group again, such as SNES and then by genre. Statistics is at the bottom of the side bar.
@@ -56,12 +58,13 @@ Plain HTML, CSS and JavaScript. No build step and nothing to install.
 - `js/editions.js`: DVD and Blu-ray sets it knows by heart. Add a line to teach it another
 - `js/series.js`: the game series it knows by heart, and the order in them. Add a line to teach it another
 - `js/art.js` and `js/boxart/`: the picture choices, and the names of the free game covers
+- `js/toku.js`: the tokusatsu franchises and TV shows it knows by heart. Add a line to teach it another
 - `js/groups.js`: what each collection can be grouped and filtered by
 - `js/xlsx.js`: writes Excel files
 - `js/out.js`: backups, exports and the printed page
 - `js/app.js`: the screens
 - `screenshots/`: the pictures in this README. The app does not use them
 
-The data is saved under `theCatalog.data` with a version number, currently 4. Data and backups from versions 1 to 3 open as they are. It has an empty `collections` list, ready for collections you add yourself later. Newer data is refused by an older copy of the app.
+The data is saved under `theCatalog.data` with a version number, currently 5. Data and backups from versions 1 to 4 open as they are. It has an empty `collections` list, ready for collections you add yourself later. Newer data is refused by an older copy of the app.
 
 The typeface is Instrument Sans, under the SIL Open Font License (`fonts/LICENSE.txt`).
