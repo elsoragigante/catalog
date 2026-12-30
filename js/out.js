@@ -7,9 +7,55 @@ const App = window.App;
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 const slug = s => App.low(s).replace(/ /g, '-').slice(0, 60);
 
-/* ---------- Backup ---------- */
+/* ---------- Images ----------
+   One folder for each collection, files named by title. A list in the folder says which picture each file is,
+   so they still match after a title is changed. */
+const TOP = 'Catalog images', LIST = 'catalog-images.json', MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+const fileName = s => s.normalize('NFC').replace(/\s*:\s+/g, ' - ').replace(/\s*[\\/:|]+\s*/g, '-').replace(/[?*"<>\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').replace(/^[\s.-]+/, '').slice(0, 120).replace(/[\s.]+$/, '') || 'Untitled';
+/* { picture id: 'Games/Chrono Trigger (SNES).jpg' } */
+App.imagePaths = () => {
+  const out = {}, taken = new Set();
+  for (const it of App.data.items) {
+    if (!it.pic || out[it.pic]) continue;
+    const ext = (/^data:image\/(png|webp|gif)/.exec(App.pics.get(it.pic)) || [0, 'jpg'])[1], base = `${fileName(App.col(it.cat).name)}/${fileName(it.title + (it.format ? ` (${it.format})` : ''))}`;
+    let path = `${base}.${ext}`, n = 2;
+    while (taken.has(path.toLowerCase())) path = `${base} ${n++}.${ext}`;
+    taken.add(path.toLowerCase()); out[it.pic] = path;
+  }
+  return out;
+};
+/* Browsers will not let a page keep a folder up to date (Safari and Firefox), so this is one download with the folders inside. */
+App.downloadImages = () => {
+  const pics = App.pics.used(), paths = App.imagePaths(), files = {}, out = [];
+  for (const [id, url] of Object.entries(pics)) { files[id] = paths[id]; out.push([`${TOP}/${paths[id]}`, Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0))]); }
+  out.push([`${TOP}/${LIST}`, JSON.stringify({ app: 'catalog-images', savedAt: new Date().toISOString(), files }, null, 1)]);
+  save(App.zip(out, 'application/zip'), `catalog-images-${App.today()}.zip`);
+  App.imagesSaved();
+  return out.length - 1;
+};
+/* Fill in missing pictures from a folder of files. Resolves to how many it found. */
+App.loadImages = async list => {
+  const byPath = new Map(), at = new Map(), all = {}, norm = s => s.normalize('NFC').toLowerCase(), pathOf = f => norm(f.webkitRelativePath || f.name);
+  for (const f of list) { byPath.set(pathOf(f), f); at.set(pathOf(f).split('/').slice(-2).join('/'), f); }
+  const lists = [];
+  for (const f of list) if (f.name === LIST) { try { const d = JSON.parse(await f.text()); if (d.app === 'catalog-images' && d.files) lists.push({ d, dir: pathOf(f).slice(0, -LIST.length) }); } catch (e) { /* match by name instead */ } }
+  lists.sort((a, b) => String(b.d.savedAt).localeCompare(String(a.d.savedAt)));
+  const paths = App.imagePaths();
+  for (const id of App.pics.missing()) {
+    const listed = lists.map(l => typeof l.d.files[id] === 'string' && byPath.get(l.dir + norm(l.d.files[id]))).find(Boolean), f = listed || at.get(norm(paths[id]));
+    const type = f && MIME[f.name.split('.').pop().toLowerCase()];
+    if (!type) continue;
+    try { all[id] = f.size > 3e5 ? await App.pics.shrink(f) : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(new Blob([f], { type })); }); } catch (e) { /* stays missing */ }
+  }
+  const n = await App.pics.restore(all), when = lists.length ? new Date(lists[lists.length - 1].d.savedAt) : NaN;
+  if (n && when > (Date.parse(App.meta.images) || 0)) App.imagesSaved(when.toISOString());
+  return n;
+};
+
+/* ---------- Backup ----------
+   Only the data. `images` says where each picture is in the images folder. Backups made before this had the pictures inside. */
 App.backup = () => {
-  const file = { app: 'catalog', version: App.VERSION, exportedAt: new Date().toISOString(), data: App.data, pictures: App.pics.used() };
+  const file = { app: 'catalog', version: App.VERSION, exportedAt: new Date().toISOString(), data: App.data, images: App.imagePaths() };
   save(new Blob([JSON.stringify(file)], { type: 'application/json' }), `catalog-${App.today()}.json`);
   App.backedUp();
 };

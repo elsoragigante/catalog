@@ -2,6 +2,9 @@
 # Backups (catalog-2026-01-31.json) and Excel exports (catalog-everything-2026-01-31.xlsx)
 catalog-*.json
 *.xlsx
+# Downloaded images
+catalog-images-*.zip
+Catalog images*/
 
 # macOS
 .DS_Store

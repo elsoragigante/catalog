@@ -140,7 +140,7 @@ const loadData = () => {
 App.data = loadData();
 App.settings = Object.assign({ theme: 'denim', offline: false, keepOpen: false }, read(K.set, {}));
 App.keys = Object.assign({ rawg: '', tmdb: '' }, read(K.keys, {}));
-App.meta = Object.assign({ changes: 0, since: '', backup: '', later: '' }, read(K.meta, {}));
+App.meta = Object.assign({ changes: 0, since: '', backup: '', later: '', images: '' }, read(K.meta, {}));
 App.saveSettings = () => write(K.set, App.settings);
 App.saveKeys = () => write(K.keys, App.keys);
 const saveMeta = () => write(K.meta, App.meta);
@@ -160,7 +160,8 @@ App.commit = (next, opts) => {
 const step = (from, to) => { if (!from.length) return false; to.push(App.data); App.data = from.pop(); App.meta.changes++; saveData(); saveMeta(); App.onchange(); return true; };
 App.undo = () => step(undo, redo);
 App.redo = () => step(redo, undo);
-App.backedUp = () => { App.meta = { changes: 0, since: '', backup: new Date().toISOString(), later: '' }; saveMeta(); App.onchange(); };
+App.backedUp = () => { App.meta = Object.assign({}, App.meta, { changes: 0, since: '', backup: new Date().toISOString(), later: '' }); saveMeta(); App.onchange(); };
+App.imagesSaved = when => { App.meta.images = when || new Date().toISOString(); saveMeta(); App.onchange(); };
 App.backupDue = () => {
   const m = App.meta, from = m.backup && m.since && m.backup > m.since ? m.backup : m.since;
   if (!m.changes || !from || m.later === App.today()) return 0;

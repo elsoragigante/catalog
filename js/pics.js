@@ -1,4 +1,5 @@
-/* The Catalog: pictures. They are shrunk and kept in this browser's IndexedDB, apart from the text data. */
+/* The Catalog: pictures. They are shrunk and kept in this browser's IndexedDB, apart from the text data.
+   They leave the browser through Download images, in out.js. */
 (function () {
 'use strict';
 const App = window.App;
@@ -42,6 +43,16 @@ const Pics = App.pics = {
     const list = Object.entries(all || {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && typeof v === 'string' && OK.test(v));
     if (list.length) { await run('readwrite', s => { list.forEach(([k, v]) => s.put(v, k)); }); list.forEach(([k, v]) => mem.set(k, v)); }
     return list.length;
+  },
+  /* Pictures the items ask for that this browser does not have, as after restoring a backup somewhere new. */
+  missing: () => [...new Set(App.data.items.filter(i => i.pic && !mem.has(i.pic)).map(i => i.pic))],
+  /* How many were added after the images were last downloaded. An id starts with the time it was made. */
+  fresh: () => { const at = Date.parse(App.meta.images) || 0; return Object.keys(Pics.used()).filter(k => !(parseInt(k.slice(1, 9), 36) <= at)).length; },
+  /* Download missing online covers again. Resolves to how many came back. */
+  async again() {
+    const all = {};
+    for (const id of Pics.missing()) { const it = App.data.items.find(i => i.pic === id && i.picUrl), data = it && await Pics.bring(it.picUrl); if (data) all[id] = data; }
+    return Pics.restore(all);
   },
   used() { const out = {}; for (const i of App.data.items) if (i.pic && mem.has(i.pic)) out[i.pic] = mem.get(i.pic); return out; },
   shrink: blob => new Promise((ok, no) => {

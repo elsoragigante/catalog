@@ -150,7 +150,22 @@ function renderSide() {
       h('div', { class: 'saved' }, h('span', null, m.changes ? `${plural(m.changes, 'change')} not backed up` : m.backup ? 'Everything is backed up' : 'Nothing to back up yet'), h('button', { type: 'button', class: m.changes ? 'side-btn full' : 'side-btn', 'data-k': 'backup', onClick: backup }, 'Back up')))
   ]);
 }
-function backup() { flushNotes(); if (!App.data.items.length && !App.data.lists.length) return toast('There is nothing to back up yet.'); App.backup(); toast('Backup downloaded. Keep the file somewhere safe.'); }
+function backup() { flushNotes(); if (!App.data.items.length && !App.data.lists.length) return toast('There is nothing to back up yet.'); App.backup(); const n = App.pics.fresh(); toast('Backup downloaded. Keep the file somewhere safe.' + (n ? ` It has no images. ${plural(n, 'image is', 'images are')} not in your images folder yet: see Settings.` : '')); }
+/* ---------- The images folder ---------- */
+const imagesHere = () => { const n = App.pics.missing().length; toast(n ? `${plural(n, 'image is', 'images are')} still missing. Those items show the online cover or a drawn one.` : 'All your images are here.'); };
+function downloadImages() {
+  const go = () => toast(`Downloaded ${plural(App.downloadImages(), 'image')}. Put the Catalog images folder somewhere safe, in place of any older one.`), miss = App.pics.missing().length;
+  if (!Object.keys(App.pics.used()).length) return toast('There are no images to download yet.');
+  if (miss) return confirmBox('Some images are missing', `${plural(miss, 'image is', 'images are')} missing from this browser, so they will not be in the download. Do not replace an older images folder with it.`, 'Download anyway', go);
+  go();
+}
+const loadImages = () => pickFolder(async files => {
+  const n = await App.loadImages(files).catch(() => -1); render();
+  if (n < 0) return toast('This browser could not keep the images.');
+  if (!n) return toast('None of the missing images are in that folder. Choose the one called Catalog images.');
+  imagesHere();
+});
+async function onlineImages() { toast('Getting covers again. This can take a few minutes.'); await App.pics.again().catch(() => 0); render(); imagesHere(); }
 
 /* ---------- Main ---------- */
 const notices = () => {
@@ -288,6 +303,7 @@ function dialog(cls, label, build, opts) {
 const closeBtn = go => h('button', { type: 'button', class: 'close', 'aria-label': 'Close', 'data-k': 'close', onClick: go }, stroke('M5 5l14 14M19 5L5 19'));
 const dlgHead = (title, go) => h('div', { class: 'dlg-head' }, h('h2', null, title), closeBtn(go));
 const confirmBox = (title, text, yes, go, risk) => dialog('slim', title, v => h('div', { class: 'dlg' }, h('h2', null, title), h('p', null, text), h('div', { class: 'row' }, btn(yes, () => { v.close(); go(); }, risk ? 'risk' : 'go'), btn('Cancel', v.close, '', { 'data-first': true }))), { easy: true });
+const pickFolder = go => { const i = h('input', { type: 'file', webkitdirectory: '', multiple: true, style: { display: 'none' }, onChange: () => { const f = [...i.files]; i.remove(); if (f.length) go(f); } }); i.addEventListener('cancel', () => i.remove()); document.body.append(i); i.click(); };
 const pickFile = (accept, go) => { const i = h('input', { type: 'file', accept, style: { display: 'none' }, onChange: () => { const f = i.files[0]; i.remove(); if (f) go(f); } }); i.addEventListener('cancel', () => i.remove()); document.body.append(i); i.click(); };
 
 /* ---------- Choosing a picture ----------
@@ -669,10 +685,11 @@ function settingsView() {
   return [
     h('h2', null, 'Settings'),
     h('section', { class: 'set first' }, h('h3', null, 'Colors'), h('div', { class: 'themes' }, THEMES.map(([id, name, a, b, c]) => h('button', { type: 'button', 'aria-pressed': String(S.theme === id), 'data-k': 'th:' + id, onClick: () => set({ theme: id }) }, h('i', { 'aria-hidden': 'true' }, h('b', { style: { background: a } }), h('u', { style: { background: b } }, h('s', { style: { background: c } }))), h('span', null, name))))),
-    h('section', { class: 'set' }, h('h3', null, 'Your data'), h('p', { class: 'mute' }, 'Everything lives in this browser, on this computer. A backup is one file with all your items, lists and pictures, and it can be restored in any browser.'),
+    h('section', { class: 'set' }, h('h3', null, 'Your data'), h('p', { class: 'mute' }, 'Everything lives in this browser, on this computer. A backup is one small file with all your items, notes and lists, and it can be restored in any browser.'),
       h('div', { class: 'row' }, btn('Back up now', backup, 'go'), btn('Restore a backup', restore), btn('Export everything to Excel', () => { if (!App.data.items.length) return toast('There is nothing to export yet.'); App.excelAll(); toast('Excel file downloaded. Your notes are not in it.'); })),
       h('p', { class: 'mute' }, 'The Excel file has one tab for each collection. To export only some things, filter a collection and choose Export to Excel from its … menu.'),
       App.meta.backup && h('p', null, `Last backup: ${new Date(App.meta.backup).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}`)),
+    imagesSection(),
     h('section', { class: 'set' }, h('h3', null, 'Tidying up'), (n => h('div', { class: 'row' }, h('span', null, n ? `${plural(n, 'item is', 'items are')} missing a year, maker or genre.` : 'Every item has its details filled in.'), n > 0 && btn('Show them', () => { go('all'); V.gap = true; render(); })))(App.data.items.filter(i => gaps(i).length).length),
       h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: !S.noAsk, 'data-k': 'ask', onChange: e => set({ noAsk: !e.target.checked }) }), 'Ask before deleting an item')),
     h('section', { class: 'set' }, h('h3', null, 'Filling in details'),
@@ -685,11 +702,21 @@ function settingsView() {
       h('p', { class: 'mute' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB. Game details and pictures come from ', web('https://rawg.io', 'RAWG'), '; box art from the ', web('https://github.com/libretro-thumbnails/libretro-thumbnails', 'libretro thumbnails'), ' project, anime and manga from ', web('https://anilist.co', 'AniList'), ', music from ', web('https://musicbrainz.org', 'MusicBrainz'), ' and the ', web('https://coverartarchive.org', 'Cover Art Archive'), ', and books, guides and manga editions from ', web('https://openlibrary.org', 'Open Library'), '. The typeface is Instrument Sans.'))
   ];
 }
+function imagesSection() {
+  const all = Object.keys(App.pics.used()).length, fresh = App.pics.fresh(), miss = App.pics.missing(), online = !App.settings.offline && App.data.items.some(i => i.picUrl && miss.includes(i.pic));
+  return h('section', { class: 'set' }, h('h3', null, 'Your images'),
+    h('p', { class: 'mute' }, 'Images are not in the backup. Download them now and then, and keep the Catalog images folder with your backups. It has a folder for each collection, with files named by title.'),
+    miss.length > 0 && h('div', { class: 'note' }, h('span', { class: 'grow' }, `${plural(miss.length, 'image is', 'images are')} missing from this browser.`), btn('Choose your images folder', loadImages, 'go'), online && btn('Get online covers again', onlineImages)),
+    h('div', { class: 'row' }, btn('Download images', downloadImages, fresh ? 'go' : ''), h('span', null, !all ? 'No images yet.' : fresh ? `${plural(fresh, 'image')} not downloaded yet.` : `All ${plural(all, 'image')} downloaded.`)),
+    App.meta.images && h('p', null, `Last downloaded: ${new Date(App.meta.images).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}`));
+}
 function restore() {
   pickFile('.json,application/json', async file => {
     let b; try { b = App.readBackup(await file.text()); } catch (e) { return toast(e.message); }
     const n = b.data.items.length, when = b.when && !isNaN(new Date(b.when)) ? ` from ${new Date(b.when).toLocaleDateString(undefined, { dateStyle: 'long' })}` : '', have = App.data.items.length;
-    const use = async () => { const ok = await App.useBackup(b); go('all'); toast(ok ? `Restored ${plural(n, 'item')}.` : `Restored ${plural(n, 'item')}, but this browser could not keep the pictures.`, true); };
+    const use = async () => { const ok = await App.useBackup(b); go('all'); toast(ok ? `Restored ${plural(n, 'item')}.` : `Restored ${plural(n, 'item')}, but this browser could not keep the pictures.`, true);
+      const miss = ok ? App.pics.missing().length : 0;
+      if (miss) confirmBox('Bring back your images?', `Restored ${plural(n, 'item')}. ${plural(miss, 'image is', 'images are')} not in this browser. Choose your Catalog images folder to bring them back, or do it later in Settings.`, 'Choose the folder', loadImages); };
     if (!have && !App.data.lists.length) return use();
     confirmBox('Replace what is here?', `The backup${when} has ${plural(n, 'item')} and ${plural(b.data.lists.length, 'list')}. It will replace the ${plural(have, 'item')} and ${plural(App.data.lists.length, 'list')} in this browser now.${b.lost ? ` ${plural(b.lost, 'damaged entry', 'damaged entries')} in the file will be skipped.` : ''}`, 'Replace', use, true);
   });
