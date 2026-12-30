@@ -27,6 +27,7 @@ Manga:['#f7f7f4',R(5,2,22,28,1),'#17191d','M5 3q0-1 1-1h2.500v28h-2.500q-1 0-1-1
 Magazine:['#e0252c','M4 3h20v26h-20Z','#f7f7f4','M24 5h4v22.500q0 1.5-1.5 1.500h-2.500Z','#ffffff',R(6.5,5.5,15,4.5,.3),'#ffd23f',C(14,18.5,6)],
 Games:['#24272c',PAD,'#ffffff',P(8.8,13.5,3.2),'#ff7a70',C(21.2,14.8,1.7),'#8fb4ff',C(25,12.2,1.7)],
 Movies:['#24272c',R(3,12,26,17,1.5),'#24272c','M2.5 7.500l24.5-5l1 5l-24.5 5Z','#ffffff','M7.5 6.500l3.5-.7l2.5 3.900l-3.5 .7Z M15 5l3.5-.7l2.5 3.900l-3.5 .7Z','#ffffff','M13 16.500l7.5 4l-7.5 4Z'],
+Tokusatsu:['#d1262f','M16 3q12 0 12 13q0 8-6 14h-12q-6-6-6-14q0-13 12-13Z','#dfe3ea','M8.500 21h15q-1 4-4 7h-7q-3-3-4-7Z','#17191d','M5.500 11.500l10.500 3l10.500-3v5q-1 3-4 3h-13q-3 0-4-3Z','#6fd0ff','M7.500 14l6.500 2v1.500h-4q-2 0-2.500-1.500Z M24.500 14l-6.500 2v1.500h4q2 0 2.500-1.500Z','#ffd23f','M16 0l2.500 9l-2.500 3l-2.500-3Z','#8d94a1',R(12,23.500,8,1.200,.3)+R(13,25.700,6,1.200,.3)],
 Anime:['#0f766e',R(2,6,28,19,2.5),'#d7f5ef',R(4.5,8.5,23,14,1),'#0f766e','M13.5 11.500l7 4l-7 4Z','#0f766e',R(9,27,14,2,1)],
 Everything:['#24272c',R(3,3,11.5,11.5,1.5),'#1746d1',R(17.5,3,11.5,11.5,1.5),'#e0252c',R(3,17.5,11.5,11.5,1.5),'#24272c',R(17.5,17.5,11.5,11.5,1.5)],
 Note:['#fff3b8','M5 3h22v18l-8 8h-14Z','#d9a900','M27 21h-8v8Z','#6b5a12',R(9,9,14,1.8,.3)+R(9,13.5,14,1.8,.3),'#6b5a12',R(9,18,7,1.8,.3)]
@@ -49,7 +50,7 @@ Laserdisc: ['#d9a441', C(16, 16, 14.5), '#f7e3b0', 'M16 16L8 4A14.5 14.5 0 0 1 2
 });
 IC['4K Blu-ray'] = ['#17191d', R(5, 2, 22, 28, 3), '#d6dae1', R(8, 6.5, 17, 21, .5), '#17191d', C(16.5, 17, 6.5), '#d6dae1', C(16.5, 17, 1.800) + R(12, 3.5, 9, 1.5, .5)];
 IC.guides = ['#1f6f78', 'M6 3h19q1.500 0 1.500 1.500v24.500h-19.500q-3 0-3-3v-20q0-3 2-3Z', '#f4efe4', 'M7.500 24h17.500v3.500h-17.500q-1.700 0-1.700-1.700t1.700-1.800Z', '#ffffff', R(9, 8.5, 14, 10, 3), '#1f6f78', P(12.8, 13.5, 2.4) + C(19.6, 13.5, 1.5)];
-const ALIAS = { games: 'Games', movies: 'Movies', anime: 'Anime', manga: 'Manga', books: 'Book', cds: 'CD', magazines: 'Magazine', all: 'Everything', note: 'Note',
+const ALIAS = { games: 'Games', movies: 'Movies', toku: 'Tokusatsu', anime: 'Anime', manga: 'Manga', books: 'Book', cds: 'CD', magazines: 'Magazine', all: 'Everything', note: 'Note',
   Paperback: 'Book', Hardcover: 'Book', 'Game Boy Color': 'Game Boy', 'Game Boy Advance': 'GBA', 'Nintendo 3DS': 'Nintendo DS', 'PlayStation 4': 'PlayStation 3', 'PlayStation 5': 'Xbox 360', 'PS Vita': 'PSP', 'Wii U': 'Wii',
   'Sega CD': 'Genesis', '32X': 'Genesis', 'Master System': 'NES', 'Xbox One': 'Xbox', Omnibus: 'Manga', 'Neo Geo': 'Genesis', 'TurboGrafx-16': 'NES', LaserDisc: 'Laserdisc' };
 

@@ -161,6 +161,7 @@ dialog.wide{width:940px}dialog.mid{width:820px}dialog.slim{width:480px}
 .films span{flex:1;min-width:0;font-weight:600}
 .films i{font-style:normal;color:var(--mute)}
 .films input{width:20px;height:20px}
+.movers{max-height:min(46vh,460px);overflow:auto;gap:0}.movers b{margin:14px 0 4px}.movers .tick{min-height:40px}
 .parts{max-height:212px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;padding:3px}
 .parts button{height:44px;padding:0;border:1.5px dashed var(--fld);border-radius:3px;background:var(--paper);color:var(--mute);font-weight:700}
 .parts button[aria-pressed=true]{border:0;background:var(--acc);color:var(--acci)}

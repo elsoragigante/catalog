@@ -89,14 +89,14 @@ const enterGroup = (k, name) => {
 };
 const leaveGroup = () => { const p = last(); Object.assign(V, p.was, { path: V.path.slice(0, -1), q: '', more: false }); };
 const openGroup = (tab, k, name, o) => { Object.assign(V, fresh, { tab, by: k }, o); enterGroup(k, name); render(); window.scrollTo(0, 0); };
-const noName = (tab, k) => k === 'series' ? 'Not in a series' : `No ${App.groupName(tab, k).toLowerCase()} filled in`;
+const noName = (tab, k) => k === 'series' ? `Not in a ${App.sagaWord(tab).toLowerCase()}` : `No ${App.groupName(tab, k).toLowerCase()} filled in`;
 const pathNames = () => V.path.map(p => p.name || noName(V.tab, p.k));
 /* The details an item could still use. A box art match has only the title, system and cover. */
 const gaps = i => [[i.year, 'year'], [i.by, App.madeBy(i).toLowerCase()], [i.genre, 'genre']].filter(x => !x[0]).map(x => x[1]);
 const hits = (words, hay) => words.every(w => (' ' + hay).includes(' ' + w));
 const doneCol = () => V.tab === 'all' ? { done: 'Finished' } : col(V.tab);
 
-const okDone = d => !V.done || d === (V.done === 'yes'), okKind = i => !V.kind || i.cat === 'movies' && (V.kind === 'movie' ? !i.kind : i.kind === V.kind);
+const okDone = d => !V.done || d === (V.done === 'yes'), okKind = i => !V.kind || App.hasKinds(i.cat) && (V.kind === 'movie' ? !i.kind : i.kind === V.kind);
 /* Every filter but the ones a movie inside a box set answers for itself. `skip` leaves one out, to count what choosing it would show. */
 const passes = (i, skip) => (!V.st || (V.st === 'own') === i.owned) && (!V.gap || gaps(i).length > 0) && Object.entries(V.f).every(([k, name]) => k === skip || isIn(i, k, name));
 function rowsNow() {
@@ -170,7 +170,7 @@ function catalogView() {
     h('div', { class: 'head' }, h('h2', null, heading()), h('div', { class: 'row' }, btn('Add item', () => itemForm({ cat: one }), 'go'))),
     h('div', { class: 'empty' }, h('h3', null, App.data.items.length ? `No ${low(col(V.tab).name) === 'cds' ? 'CDs' : col(V.tab).name === 'Movies and TV' ? 'movies or TV shows' : col(V.tab).name.toLowerCase()} yet` : 'Your catalog is empty'),
       h('p', null, App.data.items.length ? 'Add the first one, whether you own it or only want it.' : 'Add the first thing you own, or something you are hunting for. If you already have a backup file, restore it instead.'),
-      h('div', { class: 'row' }, btn('Add the first one', () => itemForm({ cat: one }), 'go'), !App.data.items.length && btn('Restore a backup', restore)))];
+      h('div', { class: 'row' }, btn('Add the first one', () => itemForm({ cat: one }), 'go'), V.tab === 'toku' && hasMovies() && btn('Move some from Movies and TV', tokuMover), !App.data.items.length && btn('Restore a backup', restore)))];
   const set = o => { Object.assign(V, o); renderMain(); };
   const th = (cls, w, sort, text) => h('th', { scope: 'col', class: cls, style: { width: w }, 'aria-sort': V.sort === sort ? (V.dir > 0 ? 'ascending' : 'descending') : undefined }, h('button', { type: 'button', 'data-k': 'sort:' + sort, onClick: () => set({ dir: V.sort === sort ? -V.dir : 1, sort }) }, text, V.sort === sort ? (V.dir > 0 ? ' \u2191' : ' \u2193') : ''));
   const count = o => all.filter(i => i.owned === o).length.toLocaleString(), tag = (t, n) => [t, h('span', { class: 'n' }, n)];
@@ -183,17 +183,17 @@ function catalogView() {
     h('div', { class: 'head main' }, h('h2', null, heading()),
       h('input', { class: 'fld q', type: 'search', 'aria-label': 'Search', placeholder: `Search ${V.tab === 'all' ? 'everything' : V.tab === 'cds' ? 'CDs' : V.tab === 'movies' ? 'movies and TV' : col(V.tab).name.toLowerCase()}`, 'data-k': 'q', value: V.q, onInput: e => { V.q = e.target.value; V.more = false; results(box); } }),
       btn('Add item', () => itemForm({ cat: one }), 'go'),
-      moreMenu([['Pick something for me', 'A random one you own', () => picker()], ['Print', 'What is showing now', () => printNow()], ['Export to Excel', 'What is showing now', () => excelNow()]])),
+      moreMenu([['Pick something for me', 'A random one you own', () => picker()], ['Print', 'What is showing now', () => printNow()], ['Export to Excel', 'What is showing now', () => excelNow()], V.tab === 'toku' && hasMovies() && ['Move from Movies and TV', 'Discs you already added there', tokuMover]])),
     h('div', { class: 'bar' }, seg('Owned or wanted', [['', tag('All', all.length.toLocaleString())], ['own', tag('Owned', count(true))], ['want', tag('Wanted', count(false))]], V.st, st => set({ st })),
       popper('filter', 'btn' + (active ? ' on' : ''), active ? `Filter: ${active} on` : 'Filter', {}, () => [
-        V.tab === 'movies' && h('div', { class: 'stack' }, h('b', null, 'Kind'), seg('Kind', [['', 'All'], ['movie', 'Movies'], ['tv', 'TV shows'], ['box', 'Box sets']], V.kind, kind => set({ kind }))),
+        App.hasKinds(V.tab) && h('div', { class: 'stack' }, h('b', null, 'Kind'), seg('Kind', [['', 'All'], ['movie', 'Movies'], ['tv', 'TV shows'], ['box', 'Box sets']], V.kind, kind => set({ kind }))),
         menus.length > 0 && h('div', { class: 'two-up menus' }, menus),
         h('div', { class: 'stack' }, h('b', null, 'Finished'), seg('Finished', [['', 'Either'], ['yes', c.done], ['no', App.notDone(c)]], V.done, done => set({ done }))),
         h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: V.gap, 'data-k': 'gap', onChange: e => set({ gap: e.target.checked }) }), h('span', null, 'Only items missing details'), h('span', { class: 'mute num', style: { marginLeft: 'auto', fontWeight: 400 } }, String(all.filter(i => gaps(i).length).length))),
         h('div', { class: 'row foot' }, active > 0 && h('button', { type: 'button', class: 'link', 'data-k': 'popclear', onClick: () => set({ kind: '', f: {}, done: '', gap: false }) }, 'Clear'), h('span', { class: 'grow' }), btn('Done', () => setPop(''), 'go'))]),
       h('label', { class: 'pick' }, 'Group by', select('Group by', [['', 'Nothing'], ...groupChoices()], g, regroup, 'fld auto')),
       g && !App.isTime(g) && h('label', { class: 'pick' }, 'Order', select('Order', [['', 'A to Z'], ['most', 'Most first']], S().groupSort || '', x => { S().groupSort = x; App.saveSettings(); renderMain(); }, 'fld auto')),
-      !g && tiled() && h('label', { class: 'pick' }, 'Sort by', select('Sort by', [['title', inSeries() ? 'Series order' : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')),
+      !g && tiled() && h('label', { class: 'pick' }, 'Sort by', select('Sort by', [['title', inSeries() ? (V.tab === 'toku' ? 'Release order' : 'Series order') : 'Title'], ['year', 'Year'], ['by', V.tab === 'all' ? 'Made by' : c.made], ['st', 'Owned first']], ['title', 'year', 'by', 'st'].includes(V.sort) ? V.sort : 'title', sort => set({ sort, dir: 1 }), 'fld auto')),
       h('div', { class: 'view' }, seg('View', [['tiles', 'Tiles'], ['list', 'List']], tiled() ? 'tiles' : 'list', x => { remember('view', x); renderMain(); }))),
     h('div', { id: 'clear', class: 'row' }),
     V.tab === 'anime' && (g === 'director' || opened('director')) && fillDirectors(),
@@ -314,7 +314,7 @@ function pictureBox(it, title, has, done, remove) {
     const f = [...data.files].find(x => x.type.startsWith('image/')), t = (data.getData('text/uri-list') || data.getData('text/plain') || '').trim().split('\n')[0];
     if (f) { e.preventDefault(); file(f); } else if (/^https:\/\/\S+$/.test(t)) { e.preventDefault(); link(t); }
   };
-  const words = () => [q.trim(), it.cat === 'games' ? `${it.format} box art` : it.cat === 'anime' || it.cat === 'movies' ? `${it.format} cover` : it.cat === 'cds' ? 'album cover' : 'cover'].join(' ');
+  const words = () => [q.trim(), it.cat === 'games' ? `${it.format} box art` : it.cat === 'anime' || App.hasKinds(it.cat) ? `${it.format} cover` : it.cat === 'cds' ? 'album cover' : 'cover'].join(' ');
   const none = it.cat === 'games' && !App.BOX[it.format] ? `There is no free box art for ${it.format || 'this system'}. ` : it.cat === 'magazines' ? '' : 'Nothing found by that name. ';
   const v = dialog('mid', 'Choose a picture', () => h('div', { class: 'dlg' }, dlgHead('Choose a picture', () => v.close()),
     online && it.cat !== 'magazines' && field('Search for', h('input', { class: 'fld', 'data-k': 'picq', autocomplete: 'off', value: q, onInput: e => { q = e.target.value; look(600); } })),
@@ -342,7 +342,7 @@ function itemView(id, film) {
     if (!i) { queueMicrotask(() => v.close()); return []; }
     const c = col(i.cat), pic = picOf(i), patch = (o, m) => { flushNotes(); App.patch(id, o); if (m) toast(m, true); };
     v.d.setAttribute('aria-label', i.title);
-    const facts = [[i.kind === 'box' ? 'Set released' : i.cat === 'games' ? 'Released' : 'Year', i.year], [App.madeBy(i), i.by, 'by'], ['Director', i.director, 'director'], ['Publisher', i.publisher], ['Series', App.sagaOf(i).name, 'series'], ['Genre', i.genre], [i.owned ? 'Condition' : 'Condition I want', i.condition], ['Most I would pay', !i.owned && i.max ? App.money(i.max) : '']].filter(f => f[1]);
+    const facts = [[i.kind === 'box' ? 'Set released' : i.cat === 'games' ? 'Released' : 'Year', i.year], [App.madeBy(i), i.by, 'by'], ['Director', i.director, 'director'], ['Publisher', i.publisher], [App.sagaWord(i.cat), App.sagaOf(i).name, 'series'], ['Genre', i.genre], [i.owned ? 'Condition' : 'Condition I want', i.condition], ['Most I would pay', !i.owned && i.max ? App.money(i.max) : '']].filter(f => f[1]);
     const others = App.matches(i).filter(m => m.same), game = i.cat === 'guides' && App.gameOf(i), guides = i.cat === 'games' && App.guidesFor(i), jump = x => { flushNotes(); itemView(x.id, -1); }, word = App.partsWord(i), kind = { box: ', box set', tv: ', TV show' }[i.kind] || '';
     return h('div', { class: 'det' },
       h('div', { class: 'det-pic' }, cover(i), !pic && btn('Add a picture', () => pictureBox(i, i.title, pic, async r => { try { flushNotes(); App.patch(i.id, { pic: r.data ? await App.pics.keep(r.data) : '', picUrl: r.url }); } catch (e) { toast('This browser could not keep that picture.'); } }, () => { App.patch(i.id, { pic: '', picUrl: '' }); toast('Picture removed.', true); })),
@@ -419,7 +419,7 @@ function itemForm(o) {
     filling = true; v.draw();
     try {
       stop = new AbortController(); const m = await src.more(r, stop.signal);
-      if (me === f) { for (const k of ['by', 'publisher', 'genre', 'total']) if (m[k] && !f[k]) f[k] = m[k]; if (m.films && !f.films) f.films = m.films.map(x => x.title + (x.year ? ` (${x.year})` : '')).join('\n'); }
+      if (me === f) { for (const k of ['by', 'director', 'publisher', 'genre', 'total']) if (m[k] && !f[k]) f[k] = m[k]; if (m.films && !f.films) f.films = m.films.map(x => x.title + (x.year ? ` (${x.year})` : '')).join('\n'); }
     } catch (e) { /* the form is there to finish by hand */ }
     if (me === f && v.d.open) { filling = false; v.draw(); }
   };
@@ -428,8 +428,8 @@ function itemForm(o) {
     if (!f.title) { v.draw(); const t = v.d.querySelector('[data-k=title]'); t.focus(); return; }
     halt();
     const total = App.hasParts(f) ? Math.min(999, Math.floor(+f.total) || 0) : 0;
-    const item = Object.assign({}, edit ? App.item(edit.id) || edit : {}, { cat: f.cat, kind: f.cat === 'movies' ? f.kind : '', title: f.title, format: (f.format === OTHER ? '' : f.format).trim(), year: f.year, by: f.by, director: f.director, publisher: f.publisher, genre: f.genre, saga: f.saga === null ? '' : f.saga.trim() || '-', place: f.place === null ? '' : f.place.trim(), condition: f.condition, owned, max: owned ? (edit ? edit.max : '') : String(f.max).replace(/[^0-9.]/g, ''),
-      series: total ? { total, have: App.parseRanges(f.have, total) } : null, partsName: f.partsName, edition: f.edition, game: f.game, films: f.cat === 'movies' && f.kind === 'box' ? App.parseFilms(f.films, edit && edit.films) : null, pic: f.pic, picUrl: f.picUrl, src: f.src });
+    const item = Object.assign({}, edit ? App.item(edit.id) || edit : {}, { cat: f.cat, kind: App.hasKinds(f.cat) ? f.kind : '', title: f.title, format: (f.format === OTHER ? '' : f.format).trim(), year: f.year, by: f.by, director: f.director, publisher: f.publisher, genre: f.genre, saga: f.saga === null ? '' : f.saga.trim() || '-', place: f.place === null ? '' : f.place.trim(), condition: f.condition, owned, max: owned ? (edit ? edit.max : '') : String(f.max).replace(/[^0-9.]/g, ''),
+      series: total ? { total, have: App.parseRanges(f.have, total) } : null, partsName: f.partsName, edition: f.edition, game: f.game, films: App.hasKinds(f.cat) && f.kind === 'box' ? App.parseFilms(f.films, edit && edit.films) : null, pic: f.pic, picUrl: f.picUrl, src: f.src });
     const finish = async () => {
       if (f.cat === 'games' && auto && !f.newPic && !f.pic && !App.settings.offline && !f.picUrl) item.picUrl = await App.bestBox(f.title, item.format);
       if (f.newPic) { try { item.pic = await App.pics.keep(f.newPic); } catch (e) { toast('This browser could not keep the picture.'); } }
@@ -448,13 +448,13 @@ function itemForm(o) {
 
   const warnBox = h('div', { 'aria-live': 'polite' }), below = h('div', { class: 'stack' }), acts = h('div', { class: 'stack' });
   /* The series and the place are worked out from the title until something is typed over them. */
-  const saga = () => { const s = App.sagaOf({ cat: 'games', title: f.title, format: f.format, saga: f.saga === null ? '' : f.saga.trim() || '-', place: '' }); return { saga: s.name, place: s.name && s.place !== App.UNNUMBERED ? String(s.place) : '' }; };
+  const saga = () => { const s = App.sagaOf({ cat: f.cat, title: f.title, format: f.format, saga: f.saga === null ? '' : f.saga.trim() || '-', place: '' }); return { saga: s.name, place: s.name && s.place !== App.UNNUMBERED ? String(s.place) : '' }; };
   const sagaIn = (k, props) => h('input', Object.assign({ class: 'fld', 'data-k': k, value: f[k] === null ? saga()[k] : f[k], onInput: e => { f[k] = e.target.value; warn(); } }, props));
   const warn = () => {
     for (const k of ['saga', 'place']) { const n = f[k] === null && below.querySelector(`[data-k=${k}]`); if (n) n.value = saga()[k]; }
     const ms = App.matches(probe()), kids = [], see = m => h('button', { type: 'button', onClick: () => itemView(m.item.id, m.film ? m.item.films.indexOf(m.film) : -1) }, 'See it');
     if (ms.length) { const m = ms[0]; kids.push(h('p', { class: 'warn' }, App.matchText(m), '. ', see(m), ms.length > 1 && h('small', null, 'Also: ' + ms.slice(1, 5).map(x => { const t = App.matchText(x); return t.charAt(0).toLowerCase() + t.slice(1); }).join('; ') + '.'))); }
-    if (f.kind === 'box' && f.cat === 'movies') {
+    if (f.kind === 'box' && App.hasKinds(f.cat)) {
       const have = App.parseFilms(f.films).map(x => [x, App.matches({ id: edit && edit.id, title: x.title, year: x.year, cat: 'movies' }).find(m => m.same && m.item.owned)]).filter(x => x[1]);
       if (have.length) kids.push(h('p', { class: 'warn', style: { marginTop: kids.length ? '10px' : 0 } }, `You already own ${plural(have.length, 'movie')} from this set.`, h('small', null, have.slice(0, 12).map(([x, m]) => `${x.title} (${m.film ? 'in ' + m.item.title : m.item.format})`).join(', '))));
     }
@@ -468,6 +468,11 @@ function itemForm(o) {
   };
   /* The part under the title: search results, or the form. */
   const paint = () => { if (!v.d.isConnected) return; redraw(below, typing ? formBits() : resultBits()); warn(); };
+  /* Movies keep the director under made by. Tokusatsu keeps the studio there, and the director on a line of its own. */
+  const swapMakers = to => {
+    if (f.cat === 'movies' && to === 'toku') { const o = App.toToku(f); Object.assign(f, { by: o.by, director: o.director || '', genre: o.genre }); if (o.partsName && f.total) f.partsName = o.partsName; }
+    else if (f.cat === 'toku' && to === 'movies' && f.kind !== 'box') Object.assign(f, { by: f.director, director: '' });
+  };
   const byHand = () => { halt(); typing = true; v.draw(); const n = v.d.querySelector('[data-k=format]'); if (n) n.focus(); };
   const resultBits = () => {
     const s = cur();
@@ -487,17 +492,17 @@ function itemForm(o) {
     if (src) { pic.append(imgOf(src)); shaped(pic); }
     return [
       filling && h('p', { class: 'mute', role: 'status' }, 'Getting the rest of the details\u2026'),
-      f.cat === 'movies' && h('div', null, seg('What it is', [['', 'Movie'], ['tv', 'TV show'], ['box', 'Box set of movies']], f.kind, k => { f.kind = k; paint(); })),
+      App.hasKinds(f.cat) && h('div', null, seg('What it is', [['', 'Movie'], ['tv', 'TV show'], ['box', 'Box set of movies']], f.kind, k => { f.kind = k; paint(); })),
       h('div', { class: 'form' },
         h('div', { class: 'form-pic' }, pic, btn(src ? 'Change picture' : 'Add picture', () => { const me = f; pictureBox({ cat: f.cat, kind: f.kind, title: f.title, format: f.format, by: f.by, src: f.src }, f.title, src, r => { if (me !== f) return; auto = false; f.newPic = r.data; f.pic = ''; f.picUrl = r.url; paint(); }, () => { auto = false; f.newPic = f.pic = f.picUrl = ''; paint(); }); })),
         h('div', { class: 'form-grid' },
           field(f.cat === 'games' ? 'System' : 'Format', f.other ? h('input', { class: 'fld', 'data-k': 'format', value: f.format, placeholder: 'Type it here', onInput: put('format') }) : select('format', [...known, OTHER].map(x => [x, x]), f.format, x => { if (x === OTHER) { f.other = true; f.format = ''; paint(); const n = v.d.querySelector('[data-k=format]'); n.focus(); } else { f.format = x; warn(); boxFor(); } })),
-          text('year', 'Year', { inputmode: 'numeric', maxlength: 4 }), text('by', App.madeBy(f)), f.cat === 'anime' && text('director', 'Director'),
+          text('year', 'Year', { inputmode: 'numeric', maxlength: 4 }), text('by', App.madeBy(f)), App.hasDirector(f.cat) && !(f.cat === 'toku' && f.kind) && text('director', 'Director'),
           field('Genre', [h('input', { class: 'fld', 'data-k': 'genre', list: gid, value: f.genre, onInput: put('genre') }), h('datalist', { id: gid }, genres.map(g => h('option', { value: g })))]),
           (!edit || !edit.owned) && field('Most I would pay', h('input', { class: 'fld', inputmode: 'decimal', 'data-k': 'max', value: String(f.max), onInput: put('max') }), edit ? '' : 'Kept for wish list items'),
-          !extra && h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', 'data-k': 'extra', onClick: () => { extra = true; paint(); } }, f.cat === 'games' ? 'More: publisher, series, condition' : 'More: publisher, condition')),
+          !extra && h('div', { class: 'wide' }, h('button', { type: 'button', class: 'link', 'data-k': 'extra', onClick: () => { extra = true; paint(); } }, f.cat === 'games' ? 'More: publisher, series, condition' : f.cat === 'toku' ? 'More: publisher, franchise, condition' : 'More: publisher, condition')),
           extra && text('publisher', 'Publisher'),
-          extra && f.cat === 'games' && field('Series', [sagaIn('saga', { list: 'sagas', autocomplete: 'off' }), h('datalist', { id: 'sagas' }, [...new Set([...App.data.items.map(i => App.sagaOf(i).name).filter(Boolean), ...App.SERIES.map(s => s.names[0])])].sort((a, b) => a.localeCompare(b)).map(g => h('option', { value: g })))]),
+          extra && App.hasSaga(f.cat) && field(App.sagaWord(f.cat), [sagaIn('saga', { list: 'sagas', autocomplete: 'off' }), h('datalist', { id: 'sagas' }, [...new Set([...App.data.items.filter(i => i.cat === f.cat).map(i => App.sagaOf(i).name).filter(Boolean), ...(f.cat === 'toku' ? App.TOKU.map(t => t.name) : App.SERIES.map(s => s.names[0]))])].sort((a, b) => a.localeCompare(b)).map(g => h('option', { value: g })))]),
           extra && f.cat === 'games' && field('Place in the series', sagaIn('place', { inputmode: 'decimal', maxlength: 5 }), 'Use 7.5 to go between 7 and 8'),
           extra && field('Condition', select('condition', [['', 'Not set'], ...conds.map(x => [x, x])], f.condition, x => { f.condition = x; })),
           f.cat === 'guides' && h('div', { class: 'two' }, field('Goes with', select('game', [['', guess() ? `${guess().title} (found by its title)` : 'Find it by its title'], ['none', 'No game'], ...App.data.items.filter(i => i.cat === 'games').map(i => [App.titleOrder(i), i]).sort((a, b) => App.byTitleOrder(a[0], b[0])).map(([, i]) => [i.id, [i.title, i.format && `(${i.format})`, !i.owned && 'wanted'].filter(Boolean).join(' ')])], App.item(f.game) || f.game === 'none' ? f.game : '', x => { f.game = x; }))))),
@@ -505,20 +510,34 @@ function itemForm(o) {
         eds.length > 0 && h('div', { class: 'stack' }, h('b', null, 'Is it one of these?'), h('div', { class: 'chips' }, eds.map(e => h('button', { type: 'button', 'aria-pressed': String(f.edition === e.id), 'data-k': 'ed:' + e.id, onClick: () => { if (f.edition === e.id) f.edition = ''; else Object.assign(f, { edition: e.id, total: e.first.length, partsName: e.parts, format: e.format, other: false, publisher: e.publisher }); paint(); } }, App.icon(e.format, 24, f.cat), `${e.name}: ${e.first.length} from ${e.publisher}`)))),
         h('div', { class: 'three' },
           f.cat !== 'magazines' && field('It comes in', select('partsName', App.PARTS.map(x => [x, x]), w, x => { f.partsName = x; paint(); })), text('total', `How many ${w} there are`, { inputmode: 'numeric', maxlength: 3 }), field(`Which ${w} you have`, h('input', { class: 'fld', 'data-k': 'have', value: f.have, placeholder: '1-5, 8', onInput: put('have') }))),
-        f.cat === 'anime' && !f.edition && h('p', { class: 'mute' }, 'Count the boxes in the version you collect, not the episodes. ', !App.settings.offline && f.title.trim() && web('https://www.google.com/search?q=' + encodeURIComponent(`${f.title.trim()} ${f.format} box set list how many ${w}`), 'Look up how many there are'))),
-      f.cat === 'movies' && f.kind === 'box' && (() => { const n = h('small', null, plural(App.parseFilms(f.films).length, 'movie') + ' in this set'); return h('label', { class: 'lab' }, 'Movies in the set, one on each line', h('textarea', { class: 'fld', rows: 6, 'data-k': 'films', placeholder: 'Paste or type the titles. A year in brackets is optional, like Chinatown Kid (1977)', value: f.films, onInput: e => { f.films = e.target.value; n.textContent = plural(App.parseFilms(f.films).length, 'movie') + ' in this set'; warn(); } }), n); })(),
+        f.cat === 'anime' && !f.edition && h('p', { class: 'mute' }, 'Count the boxes in the version you collect, not the episodes. ', !App.settings.offline && f.title.trim() && web('https://www.google.com/search?q=' + encodeURIComponent(`${f.title.trim()} ${f.format} box set list how many ${w}`), 'Look up how many there are')),
+        f.cat === 'toku' && !String(f.total).trim() && h('p', { class: 'mute' }, 'Leave these empty if the whole show comes in one box.')),
+      App.hasKinds(f.cat) && f.kind === 'box' && (() => { const n = h('small', null, plural(App.parseFilms(f.films).length, 'movie') + ' in this set'); return h('label', { class: 'lab' }, 'Movies in the set, one on each line', h('textarea', { class: 'fld', rows: 6, 'data-k': 'films', placeholder: 'Paste or type the titles. A year in brackets is optional, like Chinatown Kid (1977)', value: f.films, onInput: e => { f.films = e.target.value; n.textContent = plural(App.parseFilms(f.films).length, 'movie') + ' in this set'; warn(); } }), n); })(),
       !edit && h('div', { class: 'row' }, s.source && btn('Back to search', () => { typing = false; v.draw(); look(true); }), h('span', { class: 'mute' }, s.source ? (f.src ? `Filled in from ${f.src.name}. Check the format and change anything that is wrong.` : f.fromBox ? 'Filled in from the box art lists, which have only the title, system and cover. Add the rest if you want it.' : '') : s.why))
     ];
   };
   const v = dialog('', edit ? 'Edit' : 'Add an item', () => {
     queueMicrotask(paint);
     return h('div', { class: 'dlg' }, dlgHead(edit ? `Edit ${edit.title}` : 'Add an item', () => { if (!guard()) v.close(); }),
-      h('label', { class: 'pick' }, 'Collection', App.icon(f.cat, 30), select('Collection', App.COLLECTIONS.map(c => [c.id, c.name]), f.cat, x => { const c = col(x); if (f.cat === c.id) return; halt(); const std = col(f.cat).formats; f.cat = c.id; if (c.id !== 'movies') f.kind = ''; if (!c.formats.includes(f.format) || !std.length) f.format = (App.settings.formats || {})[c.id] || c.formats[0]; f.other = false; res = []; state = ''; if (!edit && !f.src) typing = false; v.draw(); look(true); }, 'fld auto')),
+      h('label', { class: 'pick' }, 'Collection', App.icon(f.cat, 30), select('Collection', App.COLLECTIONS.map(c => [c.id, c.name]), f.cat, x => { const c = col(x); if (f.cat === c.id) return; halt(); const std = col(f.cat).formats; swapMakers(c.id); f.cat = c.id; if (!c.kinds) f.kind = ''; if (!c.formats.includes(f.format) || !std.length) f.format = (App.settings.formats || {})[c.id] || c.formats[0]; f.other = false; res = []; state = ''; if (!edit && !f.src) typing = false; v.draw(); look(true); }, 'fld auto')),
       field('Title', h('input', { class: 'fld', style: { height: '52px', fontSize: '18px' }, 'data-k': 'title', 'data-first': true, placeholder: 'Start typing a title', autocomplete: 'off', value: f.title, onInput: e => { f.title = e.target.value; warn(); if (!typing) look(); }, onChange: () => { if (typing) boxFor(); }, onKeydown: e => { if (e.key === 'Enter' && !typing) look(true); } }), tried && !f.title.trim() ? 'Give it a title first.' : ''),
       below, warnBox, acts);
   }, { stop: () => guard(), closed: halt });
   const guard = () => { if (mark() === start || !typing) return false; confirmBox('Close without saving?', edit ? 'Your edits will be lost.' : 'What you typed in will be lost.', 'Close it', v.close, true); return true; };
   if (!edit && f.title) look(true);
+}
+
+/* ---------- Moving tokusatsu out of Movies and TV ---------- */
+const hasMovies = () => App.data.items.some(i => i.cat === 'movies');
+function tokuMover() {
+  const c = new Intl.Collator(undefined, { numeric: true }).compare, all = App.data.items.filter(i => i.cat === 'movies').sort((a, b) => c(App.sortKey(a.title), App.sortKey(b.title)));
+  const likely = all.filter(App.looksToku), rest = all.filter(i => !likely.includes(i)), on = new Set(likely.map(i => i.id));
+  const row = i => h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: on.has(i.id), 'data-k': 'mv:' + i.id, onChange: e => { if (e.target.checked) on.add(i.id); else on.delete(i.id); v.draw(); } }), h('span', { class: 'grow' }, i.title, h('span', { class: 'mute', style: { fontWeight: 400 } }, ' ' + [i.year, i.format, !i.owned && 'wanted'].filter(Boolean).join(', '))));
+  const v = dialog('mid', 'Move from Movies and TV', () => h('div', { class: 'dlg' }, dlgHead('Move from Movies and TV', () => v.close()),
+    h('p', null, likely.length ? 'These look like tokusatsu by their titles. Untick any that are not, and tick any that were missed.' : 'None of the titles look like tokusatsu. Tick the ones that are.'),
+    h('div', { class: 'stack movers', 'data-scroll': 'movers' }, likely.map(row), likely.length > 0 && rest.length > 0 && h('b', null, 'Everything else in Movies and TV'), rest.map(row)),
+    h('p', { class: 'mute' }, 'Covers, notes, lists and what you have watched all come along. Studio and genre are filled in where the franchise is known.'),
+    h('div', { class: 'row' }, btn(on.size ? `Move ${plural(on.size, 'title')}` : 'Move', () => { const n = on.size; v.close(); App.moveToToku(on); toast(`Moved ${plural(n, 'title')} to Tokusatsu.`, true); }, 'go', { disabled: !on.size, 'data-k': 'move' }), btn('Cancel', () => v.close()))), { easy: true });
 }
 
 /* ---------- Lists ---------- */
@@ -572,7 +591,7 @@ function picker() {
   const listOf = s => App.data.lists.find(l => 'list:' + l.id === s);
   const chosen = k => V.f[k] || (V.path.find(p => p.k === k) || {}).name || '';
   const k = { from: V.tab === 'movies' && V.kind === 'tv' ? 'tv' : V.tab, genre: chosen('genre'), format: chosen('format'), left: false, at: '' };
-  const base = () => (listOf(k.from) ? listOf(k.from).entries.filter(e => !e.done).map(e => App.item(e.item)).filter(Boolean) : App.data.items.filter(i => k.from === 'all' || (k.from === 'tv' ? i.kind === 'tv' : i.cat === k.from && i.kind !== 'tv'))).filter(i => i.owned).flatMap(i => i.films && i.films.length ? i.films.map((x, n) => ({ item: i, film: x, n, id: i.id + n, title: x.title, done: x.done })) : [{ item: i, n: -1, id: i.id, title: i.title, done: isDone(i) }]);
+  const base = () => (listOf(k.from) ? listOf(k.from).entries.filter(e => !e.done).map(e => App.item(e.item)).filter(Boolean) : App.data.items.filter(i => k.from === 'all' || (k.from === 'tv' ? i.cat === 'movies' && i.kind === 'tv' : i.cat === k.from && !(i.cat === 'movies' && i.kind === 'tv')))).filter(i => i.owned).flatMap(i => i.films && i.films.length ? i.films.map((x, n) => ({ item: i, film: x, n, id: i.id + n, title: x.title, done: x.done })) : [{ item: i, n: -1, id: i.id, title: i.title, done: isDone(i) }]);
   const pool = () => base().filter(x => (!k.genre || x.item.genre === k.genre) && (!k.format || x.item.format === k.format) && (!k.left || !x.done));
   const roll = o => { Object.assign(k, o); const p = pool(), q = p.length > 1 ? p.filter(x => x.id !== k.at) : p; k.at = q.length ? q[Math.floor(Math.random() * q.length)].id : ''; v.draw(); };
   const lists = App.data.lists.filter(l => l.entries.filter(e => (App.item(e.item) || {}).owned).length * 2 > l.entries.length);
@@ -626,12 +645,13 @@ function statsView() {
     h('div', { class: 'head' }, h('h2', null, 'Statistics'), h('label', { class: 'pick' }, 'for', select('Which collection', [['all', 'Everything'], ...used.map(c => [c.id, c.name])], tab, x => { V.scope = x; renderMain(); }, 'fld auto'))),
     h('div', { class: 'bigs' }, big(own.length.toLocaleString(), 'owned', () => show(tab)), big(want.length.toLocaleString(), 'wanted', () => show(tab, { st: 'want' })), big(pct(done, own.length) + '%', everything ? 'finished' : c.done.toLowerCase(), () => show(tab, { done: 'yes' })), big(thisYear.toLocaleString(), 'added this year', () => show(tab)), cost > 0 && big(App.money(cost), 'most your wish list could cost', () => show(tab, { st: 'want' }))),
     h('div', { class: 'charts' },
-      first.length > 1 && block('wide', everything || tab === 'games' ? 'Games by system' : `${names(tab)} by format`, '', donut(first, first.reduce((a, p) => a + p.n, 0), everything || tab === 'games' ? 'games' : tab === 'movies' ? 'titles' : names(tab).toLowerCase() === 'cds' ? 'CDs' : names(tab).toLowerCase())),
+      first.length > 1 && block('wide', everything || tab === 'games' ? 'Games by system' : `${names(tab)} by format`, '', donut(first, first.reduce((a, p) => a + p.n, 0), everything || tab === 'games' ? 'games' : App.hasKinds(tab) ? 'titles' : names(tab).toLowerCase() === 'cds' ? 'CDs' : names(tab).toLowerCase())),
       everything && block('', 'What you own', '', bars(used.map(c => [c, own.filter(i => i.cat === c.id).length]).sort((a, b) => b[1] - a[1]).map(([c, n], _, all) => ({ name: c.name, n, icon: App.icon(c.id, 24), go: () => show(c.id) })), Math.max(...used.map(c => own.filter(i => i.cat === c.id).length)))),
       genres && block('', 'By genre', '', genres),
       everything && block('', 'How much you have finished', '', bars(used.map(c => { const o = own.filter(i => i.cat === c.id), d = o.filter(isDone).length; return { name: c.name, n: d, of: o.length || 1, text: `${d} of ${o.length}`, icon: App.icon(c.id, 24), go: () => show(c.id, { done: 'no' }) }; }))),
       block('', everything ? 'What decade it is from' : 'By decade', '', dec),
-      makers.map(t => { const x = top(t, 'by'); return x && block('', `Most ${{ cds: 'albums', games: 'games', movies: 'movies and shows', books: 'books', anime: 'anime', manga: 'manga', guides: 'guides', magazines: 'magazines' }[t]} by ${col(t).made.toLowerCase()}`, '', x); }),
+      makers.map(t => { const x = top(t, 'by'); return x && block('', `Most ${{ cds: 'albums', games: 'games', movies: 'movies and shows', toku: 'tokusatsu', books: 'books', anime: 'anime', manga: 'manga', guides: 'guides', magazines: 'magazines' }[t]} by ${col(t).made.toLowerCase()}`, '', x); }),
+      tab === 'toku' && (x => x && block('', 'Most tokusatsu by franchise', '', x))(top('toku', 'series')),
       tab === 'anime' && (x => x && block('', 'Most anime by director', '', x))(top('anime', 'director')),
       runs.length > 0 && block('', 'Closest to complete', 'Sets and series you have started. The ones with the fewest left come first.', bars(runs.map(i => ({ name: i.title, n: i.series.have.length, of: i.series.total, text: `${i.series.have.length} of ${i.series.total}`, tip: `Missing ${App.ranges(App.missing(i.series))}`, go: () => itemView(i.id, -1) })))),
       block('', 'Added in the last 12 months', '', columns(months, x => `${x.long}: ${nItems(x.n, tab)}`)),
@@ -657,8 +677,8 @@ function settingsView() {
       h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: !S.noAsk, 'data-k': 'ask', onChange: e => set({ noAsk: !e.target.checked }) }), 'Ask before deleting an item')),
     h('section', { class: 'set' }, h('h3', null, 'Filling in details'),
       h('label', { class: 'tick', style: { fontSize: '17px', fontWeight: 700 } }, h('input', { type: 'checkbox', checked: S.offline, 'data-k': 'offline', onChange: e => set({ offline: e.target.checked }) }), h('span', null, 'Offline mode', h('span', { class: 'mute', style: { display: 'block', fontSize: '15px', fontWeight: 400 } }, 'Never look anything up. Adding an item always opens the form you fill in yourself.'))),
-      h('div', { class: 'keys two-keys' + (S.offline ? ' off' : '') }, field('RAWG key, for games', key('rawg', 'RAWG', 'https://rawg.io/apidocs')), field('TMDB key, for movies and TV', key('tmdb', 'TMDB', 'https://www.themoviedb.org/settings/api'))),
-      h('p', null, 'Anime, manga, books, game guides and CDs look things up without a key. You type magazines in yourself.'),
+      h('div', { class: 'keys two-keys' + (S.offline ? ' off' : '') }, field('RAWG key, for games', key('rawg', 'RAWG', 'https://rawg.io/apidocs')), field('TMDB key, for movies, TV and tokusatsu', key('tmdb', 'TMDB', 'https://www.themoviedb.org/settings/api'))),
+      h('p', null, 'Anime, manga, books, game guides and CDs look things up without a key. Tokusatsu finds the big TV shows without one, and movies and covers with a TMDB key. You type magazines in yourself.'),
       h('p', { class: 'mute' }, 'Without a key, or when a source does not answer, you get the form to fill in yourself. Keys stay in this browser and are left out of your backup file. Only the title you search for is sent, and only while you are adding something or choosing a picture.')),
     h('section', { class: 'set' }, h('h3', null, 'Credits'),
       !S.offline && h('img', { src: 'https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg', alt: 'TMDB', width: 130, style: { background: '#fff', borderRadius: '4px', padding: '6px' }, onError: e => e.target.remove() }),
